@@ -1,3 +1,28 @@
 <template>
-    
+    <lightning-datatable
+        key-field="Id"
+        data={schoolSuppliesDateResult.data}
+        columns={schoolSuppliesDateColumns}
+        hide-checkbox-column>
+    </lightning-datatable>
+
+    <lightning-datatable
+        key-field="Id"
+        data={numberKidsSchoolSuppliesResult.data}
+        columns={numberKidsSchoolSuppliesColumns}
+        hide-checkbox-column>
+    </lightning-datatable>
+
+    <lightning-datatable
+        key-field="Id"
+        data={schoolSuppliesChildInfoResult.data}
+        columns={schoolSuppliesChildInfoColumns}>
+    </lightning-datatable>
+
+    <template if:true={checkedIn}>
+        <div class="slds-text-align_center">
+            <span class="slds-text-heading_large">School Supplies Checked In</span>
+        </div>
+        <br><br><br>
+    </template>
 </template>

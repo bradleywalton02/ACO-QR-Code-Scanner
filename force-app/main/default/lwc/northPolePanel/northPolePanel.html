@@ -1,0 +1,20 @@
+<template>
+    <lightning-datatable
+        key-field="Id"
+        data={numberKidsNorthPoleResult.data}
+        columns={numberKidsNorthPoleColumns}>
+    </lightning-datatable>
+
+    <lightning-datatable
+        key-field="Id"
+        data={northPoleChildInfoResult.data}
+        columns={northPoleChildInfoColumns}>
+    </lightning-datatable>
+
+    <template if:true={checkedIn}>
+        <div class="slds-text-align_center">
+            <span class="slds-text-heading_large">North Pole Checked In</span>
+        </div>
+        <br><br><br>
+    </template>
+</template>

@@ -1,10 +1,7 @@
 import { LightningElement, api, wire } from 'lwc';
 import { refreshApex } from '@salesforce/apex';
-import { getRecord, getFieldValue, updateRecord } from 'lightning/uiRecordApi';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
-import CONTACT_NAME_FIELD from '@salesforce/schema/Contact.Name';
-import CLIENTID_FIELD from '@salesforce/schema/Contact.c4g_Client_ID__c';
 import ASSISTANCE_DATE_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.Date_of_Assistance__c';
 import NUMBER_KIDS_FIELD from '@salesforce/schema/Case.Children_in_Your_Home_0_17__c';
 import NUMBER_HOUSEHOLD_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.Total_Number_in_Household__c';
@@ -93,18 +90,9 @@ export default class CaresCenterPanel extends LightningElement {
     toiletPaperColumns = this.buildItemColumns('Toilet Paper');
 
     caresCardBalanceColumns = [
-        { label: 'Cares Account Balance', fieldName: CARES_BALANCE_FIELD.fieldApiName, type: 'number', editable: true, resizable: false }
+        { label: 'Cares Account Balance', fieldName: CARES_BALANCE_FIELD.fieldApiName, type: 'currency', resizable: false,
+            typeAttributes: { maximumFractionDigits: '2', currencyCode: 'USD' }, cellAttributes: { alignment: 'left' } }
     ];
-
-    @wire(getRecord, { recordId: '$activeContactId', fields: [CONTACT_NAME_FIELD, CLIENTID_FIELD] })
-    wiredContact({ error, data }) {
-        if (data) {
-            this.activeContactName = getFieldValue(data, CONTACT_NAME_FIELD);
-            this.activeClientId = getFieldValue(data, CLIENTID_FIELD);
-        } else if (error && this.activeContactId) {
-            this.showToast('Contact Error', this.reduceError(error), 'error');
-        }
-    }
 
     @wire(getLastAssistanceDate, { contactId: '$activeContactId', recordTypeId: CARES_CENTER_RECORD_TYPE_ID })
     wiredCaresCenterDate(result) {
@@ -362,22 +350,6 @@ export default class CaresCenterPanel extends LightningElement {
             contactId,
             eventType: CARES_CENTER_EVENT_TYPE
         });
-    }
-
-    async handleSave(event) {
-        this.saveDraftValues = event.detail.draftValues;
-        const recordInputs = this.saveDraftValues.map(draft => ({ fields: { ...draft } }));
-
-        try {
-            await Promise.all(recordInputs.map(recordInput => updateRecord(recordInput)));
-            this.saveDraftValues = [];
-            await this.refreshCaresData();
-            this.showToast('Success', 'Records updated successfully.', 'success');
-        } catch (error) {
-            this.showToast('Update Failed', this.reduceError(error), 'error');
-        } finally {
-            this.saveDraftValues = [];
-        }
     }
 
     async refreshCaresData() {

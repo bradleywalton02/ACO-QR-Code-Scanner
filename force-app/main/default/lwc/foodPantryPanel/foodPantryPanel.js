@@ -51,12 +51,31 @@ export default class FoodPantryPanel extends LightningElement {
     summerFoodAssistanceCreated = false;
     isFoodPanelLocked = false;
 
+    foodPantryDateData = [];
+
     foodPantryDateColumns = [
         { label: 'Last Date of Food Pantry Assistance', fieldName: ASSISTANCE_DATE_FIELD.fieldApiName, type: 'text', resizable: false },
-        { label: 'Eligible', fieldName: FOOD_ELIGIBLE_FIELD.fieldApiName, type: 'text', resizable: false }
+        {
+            label: 'Eligible',
+            fieldName: FOOD_ELIGIBLE_FIELD.fieldApiName,
+            type: 'text',
+            resizable: false,
+            cellAttributes: { class: { fieldName: 'eligibleClass' } }
+        }
     ];
     @wire(getLastAssistanceDate, { contactId: '$activeContactId', recordTypeId: FOOD_PANTRY_RECORD_TYPE_ID })
-    foodPantryDateResult;
+    wiredFoodPantryDate(result) {
+        this.foodPantryDateResult = result;
+
+        if (result.data) {
+            this.foodPantryDateData = result.data.map(row => ({
+                ...row,
+                eligibleClass: this.getEligibilityClass(row[FOOD_ELIGIBLE_FIELD.fieldApiName])
+            }));
+        } else if (result.error && this.activeContactId) {
+            this.showToast('Food Pantry Visit Error', this.reduceError(result.error), 'error');
+        }
+    }
 
     householdSizeColumns = [
         { label: 'Total # in Household', fieldName: NUMBER_HOUSEHOLD_FIELD.fieldApiName, type: 'text', resizable: false }
@@ -93,6 +112,18 @@ export default class FoodPantryPanel extends LightningElement {
 
     get foodScannedContacts() {
         return this.wiredScannedContactsFoodResult?.data || [];
+    }
+
+    getEligibilityClass(value) {
+        if (value === 'No') {
+            return 'slds-text-color_error slds-text-title_bold';
+        }
+
+        if (value === 'Yes') {
+            return 'slds-text-color_success slds-text-title_bold';
+        }
+
+        return '';
     }
 
     resetStateForContact() {

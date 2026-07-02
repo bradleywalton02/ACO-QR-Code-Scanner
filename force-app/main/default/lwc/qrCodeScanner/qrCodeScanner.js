@@ -1,29 +1,15 @@
 import { LightningElement, wire } from 'lwc';
 import { getRecord, getFieldValue } from 'lightning/uiRecordApi';
-import CONTACT_NAME_FIELD from '@salesforce/schema/Contact.Name';
-import CLIENTID_FIELD from '@salesforce/schema/Contact.c4g_Client_ID__c';
-import ASSISTANCE_DATE_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.Date_of_Assistance__c';
-import NUMBER_KIDS_NP_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.of_Children_Receiving_Toys__c';
-import CHILD_NAME_NP_FIELD from '@salesforce/schema/Holiday__c.Child_Name__c';
-import CHILD_AGE_NP_FIELD from '@salesforce/schema/Holiday__c.Child_Age__c';
-import CHILD_GENDER_NP_FIELD from '@salesforce/schema/Holiday__c.Gender__c';
-import CHILD_NAME_SS_FIELD from '@salesforce/schema/SS_Child__C.Child_Name__c';
-import CHILD_AGE_SS_FIELD from '@salesforce/schema/SS_Child__C.Child_Age__c';
-import CHILD_GENDER_SS_FIELD from '@salesforce/schema/SS_Child__C.Child_Gender__c';
-import CHILD_GRADE_SS_FIELD from '@salesforce/schema/SS_Child__C.Child_Grade__c';
-import NUMBER_KIDS_SS_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.of_Children_Receiving_School_Supplies__c';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import { getBarcodeScanner } from 'lightning/mobileCapabilities';
+
+import CONTACT_NAME_FIELD from '@salesforce/schema/Contact.Name';
+import CLIENTID_FIELD from '@salesforce/schema/Contact.c4g_Client_ID__c';
+
 import createCaresCenterAssistance from '@salesforce/apex/createAssistance.createCaresCenterAssistance';
 import updateNorthPoleAssistance from '@salesforce/apex/createAssistance.updateNorthPoleAssistance';
 import updateSchoolSuppliesAssistance from '@salesforce/apex/createAssistance.updateSchoolSuppliesAssistance';
 import updateSeminarAssistance from '@salesforce/apex/createAssistance.updateSeminarAssistance';
-import updateSpecialEventBalance from '@salesforce/apex/createAssistance.updateSpecialEventBalance';
-import getLastAssistanceDate from '@salesforce/apex/createAssistance.getLastAssistanceDate';
-import getNumberKidsForNorthPole from '@salesforce/apex/createAssistance.getNumberKidsForNorthPole';
-import getNorthPoleChildInfo from '@salesforce/apex/createAssistance.getNorthPoleChildInfo';
-import getSchoolSuppliesChildInfo from '@salesforce/apex/createAssistance.getSchoolSuppliesChildInfo';
-import getNumberBackpacks from '@salesforce/apex/createAssistance.getNumberBackpacks';
 import isContactSuspended from '@salesforce/apex/createAssistance.isContactSuspended';
 import createScannedContact from '@salesforce/apex/createAssistance.createScannedContact';
 
@@ -54,53 +40,17 @@ export default class BarcodeScanner extends LightningElement {
     nameOfCampaignSS = 'School Supplies ' + this.currentYear + ' Sign Ups';
 
     foodPantryVal = false;
-    northPoleVal = false;
-    schoolSuppliesVal = false;
     caresCenterVal = false;
+    schoolSuppliesVal = false;
+    northPoleVal = false;
     learningAcademyVal = false;
 
-    totalAmount = 0;
 
     selectedItemValue;
     seminarType;
     seminarName;
 
     isProcessingScan = false;
-
-    numberKidsNorthPoleColumns = [
-        { label: '# Kids For North Pole', fieldName: NUMBER_KIDS_NP_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
-    @wire(getNumberKidsForNorthPole, { contactId: '$northPoleContactId', recordTypeId: '012390000006CFBAA2' })
-    numberKidsNorthPoleResult;
-
-    northPoleChildInfoColumns = [
-        { label: 'Name of Child', fieldName: CHILD_NAME_NP_FIELD.fieldApiName, type: 'text', resizable: false },
-        { label: 'Age', fieldName: CHILD_AGE_NP_FIELD.fieldApiName, type: 'text', resizable: false },
-        { label: 'Gender', fieldName: CHILD_GENDER_NP_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
-    @wire(getNorthPoleChildInfo, { contactId: '$northPoleContactId', campaignName: '$nameOfCampaign' })
-    northPoleChildInfoResult;
-
-    schoolSuppliesDateColumns = [
-        { label: 'Last School Supplies Application', fieldName: ASSISTANCE_DATE_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
-    @wire(getLastAssistanceDate, { contactId: '$schoolSuppliesContactId', recordTypeId: '012390000006CF1AAM' })
-    schoolSuppliesDateResult;
-
-    numberKidsSchoolSuppliesColumns = [
-        { label: '# Kids For School Supplies', fieldName: NUMBER_KIDS_SS_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
-    @wire(getNumberBackpacks, { contactId: '$schoolSuppliesContactId', recordTypeId: '012390000006CF1AAM' })
-    numberKidsSchoolSuppliesResult;
-
-    schoolSuppliesChildInfoColumns = [
-        { label: 'Name of Child', fieldName: CHILD_NAME_SS_FIELD.fieldApiName, type: 'text', resizable: false },
-        { label: 'Age', fieldName: CHILD_AGE_SS_FIELD.fieldApiName, type: 'text', resizable: false },
-        { label: 'Grade', fieldName: CHILD_GRADE_SS_FIELD.fieldApiName, type: 'text', resizable: false },
-        { label: 'Gender', fieldName: CHILD_GENDER_SS_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
-    @wire(getSchoolSuppliesChildInfo, { contactId: '$schoolSuppliesContactId', campaignName: '$nameOfCampaignSS' })
-    schoolSuppliesChildInfoResult;
 
     @wire(getRecord, { recordId: '$scannedBarcode', fields: [CONTACT_NAME_FIELD, CLIENTID_FIELD] })
     wiredContact({ error, data }) {
@@ -111,14 +61,6 @@ export default class BarcodeScanner extends LightningElement {
         } else if (error && this.scannedBarcode) {
             console.error('Error retrieving contact data: ', error);
         }
-    }
-
-    get northPoleContactId() {
-        return this.northPoleVal ? this.scannedBarcode : null;
-    }
-
-    get schoolSuppliesContactId() {
-        return this.schoolSuppliesVal ? this.scannedBarcode : null;
     }
 
     connectedCallback() {
@@ -306,24 +248,9 @@ export default class BarcodeScanner extends LightningElement {
         );
     }
 
-    handleSchoolSuppliesUpdate() {
-        updateSchoolSuppliesAssistance({ contactId: this.scannedBarcode });
-        updateSpecialEventBalance({ contactId: this.scannedBarcode, recordTypeId: '012390000006CF1AAM', amount: this.totalAmount })
-            .then(() => {
-                this.refresh();
-            })
-            .catch(() => {
-                this.showToast('Error Updating Balance', 'School Supplies balance could not be updated.', 'error');
-            });
-        this.schoolSuppliesAssistanceUpdated = true;
-    }
-
-    handleSeminarChange(event) {
-        this.seminarType = event.detail.value;
-    }
-
-    handleSeminarName(event) {
-        this.seminarName = event.detail.value;
+    handleLearningAcademySeminarChange(event) {
+        this.seminarType = event.detail.seminarType;
+        this.seminarName = event.detail.seminarName;
     }
 
     handleOnselect(event) {

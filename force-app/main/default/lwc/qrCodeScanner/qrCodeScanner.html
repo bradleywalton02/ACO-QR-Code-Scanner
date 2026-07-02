@@ -12,8 +12,8 @@
         <lightning-button-menu alternative-text="Show menu" variant="border-filled" onselect={handleOnselect}>
             <lightning-menu-item value="foodPantry" label="Food Pantry"></lightning-menu-item>
             <lightning-menu-item value="caresCenter" label="Cares Center"></lightning-menu-item>
-            <lightning-menu-item value="northPole" label="North Pole"></lightning-menu-item>
             <lightning-menu-item value="schoolSupplies" label="School Supplies"></lightning-menu-item>
+            <lightning-menu-item value="northPole" label="North Pole"></lightning-menu-item>
             <lightning-menu-item value="learningAcademy" label="WIP - Learning Academy"></lightning-menu-item>
         </lightning-button-menu>
 
@@ -24,29 +24,13 @@
     </div>
 
     <template if:true={learningAcademyVal}>
-        <div class="slds-p-around_medium lgc-bg">
-            <lightning-button-menu alternative-text="Show menu" variant="border-filled" onselect={handleSeminarChange}>
-                <lightning-menu-item value="Education Workshop" label="Education Workshop"></lightning-menu-item>
-                <lightning-menu-item value="Employment Workshop" label="Employment Workshop"></lightning-menu-item>
-                <lightning-menu-item value="Financial Workshop" label="Financial Workshop"></lightning-menu-item>
-                <lightning-menu-item value="Wellness Workshop" label="Wellness Workshop"></lightning-menu-item>
-                <lightning-menu-item value="Youth Summer Series" label="Youth Summer Series"></lightning-menu-item>
-            </lightning-button-menu>
-
-            <span style="display:inline-block; margin-left:10px;">
-                <strong> Selected seminar: </strong>
-                <span class="slds-text-heading_small" style="color:#ff0000; font-weight:bold;">{seminarType}</span>
-            </span>
-        </div>
+        <c-learning-academy-panel
+            seminar-type={seminarType}
+            seminar-name={seminarName}
+            checked-in={seminarAssistanceUpdated}
+            onseminarchange={handleLearningAcademySeminarChange}>
+        </c-learning-academy-panel>
     </template>
-
-    <div class="slds-col slds-size_10-of-12">
-        <template if:true={learningAcademyVal}>
-            <div>
-                <lightning-input type="text" name="seminarName" label="Enter Seminar Name" onchange={handleSeminarName}></lightning-input>
-            </div>
-        </template>
-    </div>
 
     <div class="slds-var-m-vertical_large slds-var-p-vertical_medium slds-text-align_center slds-border_top slds-border_bottom">
         Client ID and Name:<br/>
@@ -90,64 +74,21 @@
     </template>
 
     <template if:true={northPoleVal}>
-        <lightning-datatable
-            key-field="Id"
-            data={numberKidsNorthPoleResult.data}
-            columns={numberKidsNorthPoleColumns}>
-        </lightning-datatable>
-    </template>
-
-    <template if:true={northPoleVal}>
-        <lightning-datatable
-            key-field="Id"
-            data={northPoleChildInfoResult.data}
-            columns={northPoleChildInfoColumns}>
-        </lightning-datatable>
+        <c-north-pole-panel
+            contact-id={scannedBarcode}
+            contact-name={contactName}
+            campaign-name={nameOfCampaign}
+            checked-in={northPoleAssistanceUpdated}>
+        </c-north-pole-panel>
     </template>
 
     <template if:true={schoolSuppliesVal}>
-        <lightning-datatable
-            key-field="Id"
-            data={schoolSuppliesDateResult.data}
-            columns={schoolSuppliesDateColumns}
-            hide-checkbox-column>
-        </lightning-datatable>
+        <c-school-supplies-panel
+            contact-id={scannedBarcode}
+            contact-name={contactName}
+            campaign-name={nameOfCampaignSS}
+            checked-in={schoolSuppliesAssistanceUpdated}>
+        </c-school-supplies-panel>
     </template>
 
-    <template if:true={schoolSuppliesVal}>
-        <lightning-datatable
-            key-field="Id"
-            data={numberKidsSchoolSuppliesResult.data}
-            columns={numberKidsSchoolSuppliesColumns}
-            hide-checkbox-column>
-        </lightning-datatable>
-    </template>
-
-    <template if:true={schoolSuppliesVal}>
-        <lightning-datatable
-            key-field="Id"
-            data={schoolSuppliesChildInfoResult.data}
-            columns={schoolSuppliesChildInfoColumns}>
-        </lightning-datatable>
-    </template>
-
-    <template if:true={scannedBarcode}>
-        <template if:true={northPoleVal}>
-            <template if:true={northPoleAssistanceUpdated}>
-                <div class="slds-text-align_center">
-                    <span class="slds-text-heading_large">North Pole Checked In</span>
-                </div>
-            </template>
-            <br><br><br>
-        </template>
-
-        <template if:true={schoolSuppliesVal}>
-            <template if:true={schoolSuppliesAssistanceUpdated}>
-                <div class="slds-text-align_center">
-                    <span class="slds-text-heading_large">School Supplies Checked In</span>
-                </div>
-            </template>
-            <br><br><br>
-        </template>
-    </template>
 </template>

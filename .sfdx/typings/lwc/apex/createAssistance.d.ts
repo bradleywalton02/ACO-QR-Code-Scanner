@@ -64,9 +64,6 @@ declare module "@salesforce/apex/createAssistance.updateSchoolSuppliesAssistance
 declare module "@salesforce/apex/createAssistance.updateSeminarAssistance" {
   export default function updateSeminarAssistance(param: {contactId: any, typeOfSeminar: any, seminarName: any}): Promise<any>;
 }
-declare module "@salesforce/apex/createAssistance.updateSpecialEventBalance" {
-  export default function updateSpecialEventBalance(param: {contactId: any, recordTypeId: any, amount: any}): Promise<any>;
-}
 declare module "@salesforce/apex/createAssistance.updateCaresCardBalance" {
   export default function updateCaresCardBalance(param: {contactId: any, amount: any}): Promise<any>;
 }

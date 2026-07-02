@@ -129,7 +129,6 @@ private class createAssistanceTest {
         Boolean northPoleThrew = false;
         Boolean schoolSuppliesThrew = false;
         Boolean seminarThrew = false;
-        Boolean specialEventThrew = false;
         Boolean caresCardThrew = false;
 
         Test.startTest();
@@ -152,12 +151,6 @@ private class createAssistanceTest {
         }
 
         try {
-            createAssistance.updateSpecialEventBalance(c.Id, SCHOOL_SUPPLIES_ASSISTANCE_RECORD_TYPE_ID, 2.50);
-        } catch (AuraHandledException e) {
-            specialEventThrew = true;
-        }
-
-        try {
             createAssistance.updateCaresCardBalance(c.Id, 2.50);
         } catch (AuraHandledException e) {
             caresCardThrew = true;
@@ -167,7 +160,6 @@ private class createAssistanceTest {
         assertAuraHandledException(northPoleThrew, 'updateNorthPoleAssistance');
         assertAuraHandledException(schoolSuppliesThrew, 'updateSchoolSuppliesAssistance');
         assertAuraHandledException(seminarThrew, 'updateSeminarAssistance');
-        assertAuraHandledException(specialEventThrew, 'updateSpecialEventBalance');
         assertAuraHandledException(caresCardThrew, 'updateCaresCardBalance');
     }
 

@@ -453,33 +453,6 @@ public with sharing class createAssistance {
     }
 
     @AuraEnabled
-    public static c4g_Client_Assistance__c updateSpecialEventBalance(Id contactId, Id recordTypeId, Decimal amount) {
-        requireContactId(contactId);
-        requireRecordTypeId(recordTypeId);
-
-        Decimal safeAmount = amount == null ? 0 : amount;
-
-        List<c4g_Client_Assistance__c> records = [
-            SELECT Id, Special_Event_Balance__c
-            FROM c4g_Client_Assistance__c
-            WHERE c4g_Client__c = :contactId
-            AND RecordTypeId = :recordTypeId
-            ORDER BY Date_of_Assistance__c DESC, CreatedDate DESC
-            LIMIT 1
-        ];
-
-        if (records.isEmpty()) {
-            throw new AuraHandledException('No matching special event Assistance record was found for this contact.');
-        }
-
-        c4g_Client_Assistance__c assistance = records[0];
-        Decimal currentBalance = assistance.Special_Event_Balance__c == null ? 0 : assistance.Special_Event_Balance__c;
-        assistance.Special_Event_Balance__c = currentBalance - safeAmount;
-        update assistance;
-        return assistance;
-    }
-
-    @AuraEnabled
     public static c4g_Client_Assistance__c updateCaresCardBalance(Id contactId, Decimal amount) {
         requireContactId(contactId);
         Decimal safeAmount = amount == null ? 0 : amount;
