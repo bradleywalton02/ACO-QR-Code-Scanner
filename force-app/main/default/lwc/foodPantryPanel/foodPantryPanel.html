@@ -5,6 +5,7 @@
             name="pounds"
             label="Enter Food Pantry Pounds"
             value={poundsValue}
+            disabled={isFoodPanelLocked}
             onchange={handlePounds}>
         </lightning-input>
     </div>
@@ -135,6 +136,7 @@
             variant="brand"
             class="slds-var-m-left_x-small"
             icon-name="action:refresh"
+            disabled={isFoodPanelLocked}
             label="Refresh Contact List"
             title="Sync the list with Salesforce"
             onclick={handleRefreshFood}>
@@ -163,6 +165,7 @@
             variant="brand"
             class="slds-var-m-left_x-small"
             icon-name="action:reject"
+            disabled={isFoodPanelLocked}
             label="Remove Current Contact from List"
             title="Delete the Scanned Contact"
             onclick={handleFoodPantryDeleteScan}>

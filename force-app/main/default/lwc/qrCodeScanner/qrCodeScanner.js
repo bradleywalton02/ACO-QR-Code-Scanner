@@ -52,6 +52,26 @@ export default class BarcodeScanner extends LightningElement {
 
     isProcessingScan = false;
 
+    get isScanButtonDisabled() {
+        return this.scanButtonDisabled || this.isProcessingScan;
+    }
+
+    get hasSelectedEvent() {
+        return this.foodPantryVal
+            || this.caresCenterVal
+            || this.schoolSuppliesVal
+            || this.northPoleVal
+            || this.learningAcademyVal;
+    }
+
+    get hasValidLearningAcademyInfo() {
+        return this.hasText(this.seminarType) && this.hasText(this.seminarName);
+    }
+
+    hasText(value) {
+        return typeof value == 'string' ? value.trim().length > 0 : Boolean(value);
+    }
+
     @wire(getRecord, { recordId: '$scannedBarcode', fields: [CONTACT_NAME_FIELD, CLIENTID_FIELD] })
     wiredContact({ error, data }) {
         if (data) {
@@ -73,6 +93,24 @@ export default class BarcodeScanner extends LightningElement {
 
     async handleBeginScanClick(event) {
         if (this.isProcessingScan) {
+            return;
+        }
+
+        if (!this.hasSelectedEvent) {
+            this.showToast(
+                'Select an Event',
+                'Please select an event before scanning.',
+                'error'
+            );
+            return;
+        }
+
+        if (this.learningAcademyVal && !this.hasValidLearningAcademyInfo) {
+            this.showToast(
+                'Missing Learning Academy Info',
+                'Please select a seminar type and enter a seminar name before scanning.',
+                'error'
+            );
             return;
         }
 
@@ -268,9 +306,6 @@ export default class BarcodeScanner extends LightningElement {
         this.isSuspended = false;
     }
 
-    async refresh() {
-        // Placeholder retained for older handlers such as School Supplies.
-    }
 
     async handleCaresContactChange(event) {
         this.scannedBarcode = event.detail.contactId;

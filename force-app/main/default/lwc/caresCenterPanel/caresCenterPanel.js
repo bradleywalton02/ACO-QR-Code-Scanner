@@ -31,7 +31,6 @@ const CARES_CENTER_EVENT_TYPE = 'Cares Center';
 export default class CaresCenterPanel extends LightningElement {
     activeContactId;
     activeContactName;
-    activeClientId;
 
     @api
     get contactId() {
@@ -55,7 +54,6 @@ export default class CaresCenterPanel extends LightningElement {
     caresCenterCheckedOut = false;
     isCompleteTransactionButtonDisabled = false;
     isCaresPanelLocked = false;
-    saveDraftValues = [];
 
     caresCenterData = [];
     laundryDetergentData = [];
@@ -118,7 +116,10 @@ export default class CaresCenterPanel extends LightningElement {
     numberKidsResult;
 
     @wire(getLaundryDetergent, { contactId: '$activeContactId' })
-    wiredLaundryDetergent({ error, data }) {
+    wiredLaundryDetergent(result) {
+        this.laundryDetergentResult = result;
+        const { error, data } = result;
+
         if (data) {
             this.laundryDetergentData = this.formatItemRows(data, 'Laundry Detergent', 'placeholder-laundry-detergent');
         } else if (error && this.activeContactId) {
@@ -127,7 +128,10 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     @wire(getPaperTowel, { contactId: '$activeContactId' })
-    wiredPaperTowel({ error, data }) {
+    wiredPaperTowel(result) {
+        this.paperTowelResult = result;
+        const { error, data } = result;
+
         if (data) {
             this.paperTowelData = this.formatItemRows(data, 'Paper Towel', 'placeholder-paper-towel');
         } else if (error && this.activeContactId) {
@@ -136,7 +140,10 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     @wire(getToiletPaper, { contactId: '$activeContactId' })
-    wiredToiletPaper({ error, data }) {
+    wiredToiletPaper(result) {
+        this.toiletPaperResult = result;
+        const { error, data } = result;
+
         if (data) {
             this.toiletPaperData = this.formatItemRows(data, 'Toilet Paper', 'placeholder-toilet-paper');
         } else if (error && this.activeContactId) {
@@ -210,10 +217,13 @@ export default class CaresCenterPanel extends LightningElement {
         this.caresCenterCheckedOut = false;
         this.isCompleteTransactionButtonDisabled = false;
         this.isCaresPanelLocked = false;
-        this.saveDraftValues = [];
     }
 
     handleRowSelection(event) {
+        if (this.isCaresPanelLocked) {
+            return;
+        }
+
         const itemName = event.currentTarget.dataset.item;
         this.selectedRowsByItem = {
             ...this.selectedRowsByItem,
@@ -223,18 +233,24 @@ export default class CaresCenterPanel extends LightningElement {
 
     async handleCaresCenterCheckOut() {
         const checkoutContactId = this.activeContactId;
+        const checkoutTotalAmount = this.totalAmount;
+        const selectedRows = [...this.selectedRows];
 
         this.isCompleteTransactionButtonDisabled = true;
         this.isCaresPanelLocked = true;
 
         try {
+            if (!checkoutContactId) {
+                throw new Error('No Cares Center contact is currently selected.');
+            }
+
             await createCaresCenterAssistance({
                 contactId: checkoutContactId,
                 recordTypeId: CARES_CENTER_RECORD_TYPE_ID,
-                amountSpent: this.totalAmount
+                amountSpent: checkoutTotalAmount
             });
 
-            for (const row of this.selectedRows) {
+            for (const row of selectedRows) {
                 if (row.Name === 'Laundry Detergent' || row.Name === 'Paper Towel' || row.Name === 'Toilet Paper') {
                     await createCaresCenterItem({
                         contactId: checkoutContactId,
@@ -245,7 +261,7 @@ export default class CaresCenterPanel extends LightningElement {
 
             await updateCaresCardBalance({
                 contactId: checkoutContactId,
-                amount: this.totalAmount
+                amount: checkoutTotalAmount
             });
 
             await this.deleteScannedContactForContact(checkoutContactId, false);
@@ -262,6 +278,10 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     handleKeyUpAdd(event) {
+        if (this.isCaresPanelLocked) {
+            return;
+        }
+
         if (event.keyCode === 13) {
             this.handleAddToTotal(event);
             event.target.blur();
@@ -269,6 +289,10 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     handleKeyUpSubtract(event) {
+        if (this.isCaresPanelLocked) {
+            return;
+        }
+
         if (event.keyCode === 13) {
             this.handleSubtractFromTotal(event);
             event.target.blur();
@@ -276,6 +300,10 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     handleAddToTotal(event) {
+        if (this.isCaresPanelLocked) {
+            return;
+        }
+
         const value = parseFloat(event.target.value);
 
         if (!isNaN(value)) {
@@ -286,6 +314,10 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     handleSubtractFromTotal(event) {
+        if (this.isCaresPanelLocked) {
+            return;
+        }
+
         const value = parseFloat(event.target.value);
 
         if (!isNaN(value)) {
@@ -296,15 +328,33 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     handleResetTotalAmount() {
+        if (this.isCaresPanelLocked) {
+            return;
+        }
+
         this.totalAmount = 0;
     }
 
     async handleRefreshCares() {
-        await this.refreshCaresData();
-        this.showToast('Refreshed', 'Cares Center data refreshed.', 'success');
+        if (this.isCaresPanelLocked) {
+            return;
+        }
+
+        this.isCaresPanelLocked = true;
+
+        try {
+            await this.refreshCaresData();
+            this.showToast('Refreshed', 'Cares Center data refreshed.', 'success');
+        } finally {
+            this.isCaresPanelLocked = false;
+        }
     }
 
     async handleSwitchContactCares(event) {
+        if (this.isCaresPanelLocked) {
+            return;
+        }
+
         const contactId = event.currentTarget.dataset.id;
         const contact = this.caresScannedContacts.find(item => item.Contact_ID__c === contactId);
 
@@ -325,12 +375,20 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     async handleCaresCenterDeleteScan() {
+        if (this.isCaresPanelLocked) {
+            return;
+        }
+
+        this.isCaresPanelLocked = true;
+
         try {
             await this.deleteCurrentScannedContact(true);
             await this.refreshCaresData();
             this.showToast('Removed', 'Contact removed from Cares Center list.', 'success');
         } catch (error) {
             this.showToast('Delete Failed', `Could not remove contact from the scanned list: ${this.reduceError(error)}`, 'error');
+        } finally {
+            this.isCaresPanelLocked = false;
         }
     }
 
@@ -360,6 +418,9 @@ export default class CaresCenterPanel extends LightningElement {
         if (this.totalNumberInHouseholdResult) refreshes.push(refreshApex(this.totalNumberInHouseholdResult));
         if (this.numberKidsResult) refreshes.push(refreshApex(this.numberKidsResult));
         if (this.caresCardBalanceResult) refreshes.push(refreshApex(this.caresCardBalanceResult));
+        if (this.laundryDetergentResult) refreshes.push(refreshApex(this.laundryDetergentResult));
+        if (this.paperTowelResult) refreshes.push(refreshApex(this.paperTowelResult));
+        if (this.toiletPaperResult) refreshes.push(refreshApex(this.toiletPaperResult));
         if (this.wiredScannedContactsCaresResult) refreshes.push(refreshApex(this.wiredScannedContactsCaresResult));
 
         await Promise.all(refreshes);

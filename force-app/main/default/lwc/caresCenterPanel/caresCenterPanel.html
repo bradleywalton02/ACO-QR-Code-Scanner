@@ -77,7 +77,8 @@
         label="Add to Total"
         onkeyup={handleKeyUpAdd}
         onblur={handleAddToTotal}
-        data-id="priceInputAdd">
+        data-id="priceInputAdd"
+        disabled={isCaresPanelLocked}>
     </lightning-input>
     <br>
 
@@ -87,7 +88,8 @@
         label="Subtract from Total"
         onkeyup={handleKeyUpSubtract}
         onblur={handleSubtractFromTotal}
-        data-id="priceInputSubtract">
+        data-id="priceInputSubtract"
+        disabled={isCaresPanelLocked}>
     </lightning-input>
     <br>
 
@@ -118,6 +120,7 @@
             variant="brand"
             class="slds-var-m-left_x-small"
             icon-name="action:refresh"
+            disabled={isCaresPanelLocked}
             label="Reset Total Cost"
             title="Set Total Amount to $0"
             onclick={handleResetTotalAmount}>
@@ -131,6 +134,7 @@
             variant="brand"
             class="slds-var-m-left_x-small"
             icon-name="action:refresh"
+            disabled={isCaresPanelLocked}
             label="Refresh Contact List"
             title="Sync the list with Salesforce"
             onclick={handleRefreshCares}>
@@ -159,6 +163,7 @@
             variant="brand"
             class="slds-var-m-left_x-small"
             icon-name="action:reject"
+            disabled={isCaresPanelLocked}
             label="Remove Current Contact from List"
             title="Delete the Scanned Contact"
             onclick={handleCaresCenterDeleteScan}>

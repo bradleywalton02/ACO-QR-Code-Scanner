@@ -135,11 +135,16 @@ export default class FoodPantryPanel extends LightningElement {
     }
 
     handlePounds(event) {
+        if (this.isFoodPanelLocked) {
+            return;
+        }
+
         this.poundsValue = event.detail.value;
     }
 
     async handleCreateFoodPantryAssistance() {
         const checkoutContactId = this.activeContactId;
+        const checkoutPounds = Number(this.poundsValue);
         this.isFoodPanelLocked = true;
 
         try {
@@ -147,9 +152,8 @@ export default class FoodPantryPanel extends LightningElement {
                 throw new Error('No Food Pantry contact is currently selected.');
             }
 
-            if (this.poundsValue <= 0) {
+            if (checkoutPounds <= 0) {
                 this.showToast('Validation Error', 'Pounds value cannot be zero or negative.', 'error');
-                this.isFoodPanelLocked = false;
                 return;
             }
 
@@ -157,7 +161,7 @@ export default class FoodPantryPanel extends LightningElement {
                 contactId: checkoutContactId,
                 recordTypeId: FOOD_PANTRY_RECORD_TYPE_ID,
                 typeOfAssistance: 'Food Pantry',
-                pounds: this.poundsValue
+                pounds: checkoutPounds
             });
 
             await this.deleteScannedContactForContact(checkoutContactId, false);
@@ -173,11 +177,16 @@ export default class FoodPantryPanel extends LightningElement {
     }
 
     async handleCreateHolidayFoodAssistance() {
+        const checkoutContactId = this.activeContactId;
         this.isFoodPanelLocked = true;
 
         try {
+            if (!checkoutContactId) {
+                throw new Error('No Food Pantry contact is currently selected.');
+            }
+
             await createFoodAssistance({
-                contactId: this.activeContactId,
+                contactId: checkoutContactId,
                 recordTypeId: HOLIDAY_FOOD_RECORD_TYPE_ID,
                 typeOfAssistance: 'Holiday Food',
                 pounds: 1
@@ -192,11 +201,16 @@ export default class FoodPantryPanel extends LightningElement {
     }
 
     async handleCreateSummerFoodAssistance() {
+        const checkoutContactId = this.activeContactId;
         this.isFoodPanelLocked = true;
 
         try {
+            if (!checkoutContactId) {
+                throw new Error('No Food Pantry contact is currently selected.');
+            }
+
             await createFoodAssistance({
-                contactId: this.activeContactId,
+                contactId: checkoutContactId,
                 recordTypeId: SUMMER_FOOD_RECORD_TYPE_ID,
                 typeOfAssistance: 'Summer Food',
                 pounds: 1
@@ -211,8 +225,18 @@ export default class FoodPantryPanel extends LightningElement {
     }
 
     async handleRefreshFood() {
-        await this.refreshFoodData();
-        this.showToast('Refreshed', 'Food Pantry data refreshed.', 'success');
+        if (this.isFoodPanelLocked) {
+            return;
+        }
+
+        this.isFoodPanelLocked = true;
+
+        try {
+            await this.refreshFoodData();
+            this.showToast('Refreshed', 'Food Pantry data refreshed.', 'success');
+        } finally {
+            this.isFoodPanelLocked = false;
+        }
     }
 
     @api
@@ -241,6 +265,10 @@ export default class FoodPantryPanel extends LightningElement {
     }
 
     async handleSwitchContactFood(event) {
+        if (this.isFoodPanelLocked) {
+            return;
+        }
+
         const contactId = event.currentTarget.dataset.id;
         const contact = this.foodScannedContacts.find(item => item.Contact_ID__c == contactId);
 
@@ -261,12 +289,21 @@ export default class FoodPantryPanel extends LightningElement {
     }
 
     async handleFoodPantryDeleteScan() {
+        if (this.isFoodPanelLocked) {
+            return;
+        }
+
+        const contactId = this.activeContactId;
+        this.isFoodPanelLocked = true;
+
         try {
-            await this.deleteScannedContactForContact(this.activeContactId, true);
+            await this.deleteScannedContactForContact(contactId, true);
             await this.refreshFoodData();
             this.showToast('Removed', 'Contact removed from Food Pantry list.', 'success');
         } catch (error) {
             this.showToast('Delete Failed', `Could not remove contact from the scanned list: ${this.reduceError(error)}`, 'error');
+        } finally {
+            this.isFoodPanelLocked = false;
         }
     }
 
