@@ -86,6 +86,11 @@ public with sharing class createAssistance {
     // ---------------------------------------------------------------------
     // Read-only methods used by @wire in the LWC
     // ---------------------------------------------------------------------
+    @AuraEnabled
+    public static String scannerPing() {
+        return 'pong';
+    }
+
     @AuraEnabled(cacheable=true)
     public static List<c4g_Client_Assistance__c> getLastAssistanceDate(Id contactId, Id recordTypeId) {
         if (contactId == null || recordTypeId == null) return new List<c4g_Client_Assistance__c>();

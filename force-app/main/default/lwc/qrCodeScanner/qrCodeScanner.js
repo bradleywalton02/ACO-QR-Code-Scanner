@@ -9,6 +9,7 @@ import CLIENTID_FIELD from '@salesforce/schema/Contact.c4g_Client_ID__c';
 import createCaresCenterAssistance from '@salesforce/apex/createAssistance.createCaresCenterAssistance';
 import updateNorthPoleAssistance from '@salesforce/apex/createAssistance.updateNorthPoleAssistance';
 import updateSchoolSuppliesAssistance from '@salesforce/apex/createAssistance.updateSchoolSuppliesAssistance';
+import scannerPing from '@salesforce/apex/createAssistance.scannerPing';
 import updateSeminarAssistance from '@salesforce/apex/createAssistance.updateSeminarAssistance';
 import isContactSuspended from '@salesforce/apex/createAssistance.isContactSuspended';
 import createScannedContact from '@salesforce/apex/createAssistance.createScannedContact';
@@ -51,9 +52,15 @@ export default class BarcodeScanner extends LightningElement {
     seminarName;
 
     isProcessingScan = false;
+    heartbeatInterval;
+    heartbeatInProgress = false;
 
     get isScanButtonDisabled() {
         return this.scanButtonDisabled || this.isProcessingScan;
+    }
+
+    get showSchoolSuppliesProcessing() {
+        return this.schoolSuppliesVal && this.isProcessingScan;
     }
 
     get hasSelectedEvent() {
@@ -85,10 +92,53 @@ export default class BarcodeScanner extends LightningElement {
 
     connectedCallback() {
         this.myScanner = getBarcodeScanner();
+
         if (this.myScanner == null || !this.myScanner.isAvailable()) {
             this.scanButtonDisabled = true;
         }
+
         this.scannedBarcode = null;
+
+        // Keep the Salesforce/Apex connection warm while this component is open.
+        this.startHeartbeat();
+    }
+
+    disconnectedCallback() {
+        this.stopHeartbeat();
+    }
+
+    startHeartbeat() {
+        // Prevent accidentally creating more than one timer.
+        this.stopHeartbeat();
+
+        this.heartbeatInterval = setInterval(() => {
+            this.runHeartbeat();
+        }, 10000);
+    }
+
+    stopHeartbeat() {
+        if (this.heartbeatInterval) {
+            clearInterval(this.heartbeatInterval);
+            this.heartbeatInterval = null;
+        }
+    }
+
+    async runHeartbeat() {
+        // Do not send heartbeat traffic while a QR scan/check-in is happening.
+        if (this.isProcessingScan || this.heartbeatInProgress) {
+            return;
+        }
+
+        this.heartbeatInProgress = true;
+
+        try {
+            await scannerPing();
+        } catch (error) {
+            // A heartbeat failure should never interrupt scanner use.
+            console.error('Scanner heartbeat failed:', error);
+        } finally {
+            this.heartbeatInProgress = false;
+        }
     }
 
     async handleBeginScanClick(event) {
@@ -96,30 +146,22 @@ export default class BarcodeScanner extends LightningElement {
             return;
         }
 
-        if (!this.hasSelectedEvent) {
+        if (
+            this.learningAcademyVal &&
+            (!this.learningAcademySeminarType || !this.learningAcademySeminarName)
+        ) {
             this.showToast(
-                'Select an Event',
-                'Please select an event before scanning.',
-                'error'
-            );
-            return;
-        }
-
-        if (this.learningAcademyVal && !this.hasValidLearningAcademyInfo) {
-            this.showToast(
-                'Missing Learning Academy Info',
+                'Missing Information',
                 'Please select a seminar type and enter a seminar name before scanning.',
                 'error'
             );
             return;
         }
 
-        this.resetScanState();
-
-        if (!this.myScanner || !this.myScanner.isAvailable()) {
+        if (this.myScanner == null || !this.myScanner.isAvailable()) {
             this.showToast(
-                'QR Code Scanner Is Not Available',
-                'Try again from the Salesforce app on a mobile device.',
+                'Barcode Scanner Unavailable',
+                'Barcode scanning is not available on this device.',
                 'error'
             );
             return;
@@ -128,26 +170,47 @@ export default class BarcodeScanner extends LightningElement {
         this.isProcessingScan = true;
 
         try {
-            const result = await this.myScanner.beginCapture({
+            // Warm the Salesforce/Apex connection immediately before every scan.
+            // This is intentionally awaited so any cold-start delay happens
+            // before the client is scanned.
+            await scannerPing();
+
+            const results = await this.myScanner.scan({
                 barcodeTypes: [this.myScanner.barcodeTypes.QR],
                 instructionText: 'Scan a QR Code',
                 successText: 'Scanning complete.'
             });
 
-            this.scannedBarcode = result.value;
+            if (!results || results.length === 0) {
+                throw new Error('No QR code result was returned.');
+            }
+
+            const scannedContactId = results[0].value;
+
+            try {
+                this.myScanner.dismiss();
+            } catch (error) {
+                console.error('Error dismissing scanner:', error);
+            }
+
+            this.scannedBarcode = scannedContactId;
             await this.handleSuccessfulScan();
 
-            this.showToast('Successful Scan', 'QR Code scanned successfully.', 'success');
+            this.showToast(
+                'Successful Scan',
+                'QR Code scanned successfully.',
+                'success'
+            );
         } catch (error) {
             this.handleScanError(error);
         } finally {
-            this.isProcessingScan = false;
-
             try {
-                this.myScanner.endCapture();
+                this.myScanner.dismiss();
             } catch (error) {
-                console.error('Error ending scanner capture:', error);
+                console.error('Error dismissing scanner:', error);
             }
+
+            this.isProcessingScan = false;
         }
     }
 
@@ -268,7 +331,10 @@ export default class BarcodeScanner extends LightningElement {
     handleScanError(error) {
         console.error(error);
 
-        if (error?.code == 'userDismissedScanner') {
+        if (
+            error?.code == 'userDismissedScanner' ||
+            error?.code == 'USER_DISMISSED_SCANNER'
+        ) {
             this.showToast(
                 'Scanning Cancelled',
                 'You cancelled the scanning session.',

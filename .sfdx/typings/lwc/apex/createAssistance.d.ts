@@ -1,3 +1,6 @@
+declare module "@salesforce/apex/createAssistance.scannerPing" {
+  export default function scannerPing(): Promise<any>;
+}
 declare module "@salesforce/apex/createAssistance.getLastAssistanceDate" {
   export default function getLastAssistanceDate(param: {contactId: any, recordTypeId: any}): Promise<any>;
 }

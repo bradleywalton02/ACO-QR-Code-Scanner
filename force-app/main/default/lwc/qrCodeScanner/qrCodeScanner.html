@@ -55,6 +55,18 @@
         </lightning-button>
     </div>
 
+    <template if:true={showSchoolSuppliesProcessing}>
+        <div class="slds-text-align_center slds-m-bottom_large">
+            <lightning-spinner
+                alternative-text="Processing School Supplies check-in"
+                size="small">
+            </lightning-spinner>
+            <div class="slds-m-top_large">
+                Processing School Supplies check-in...
+            </div>
+        </div>
+    </template>
+
     <template if:true={foodPantryVal}>
         <c-food-pantry-panel
             contact-id={scannedBarcode}
