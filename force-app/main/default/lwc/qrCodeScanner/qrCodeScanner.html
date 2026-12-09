@@ -1,106 +1,187 @@
 <template>
-    <div class="slds-text-align_center">
-        <span class="slds-text-heading_large">QR Code Scanner</span>
-    </div>
-
-    <div class="slds-text-align_center slds-text-color_weak slds-m-vertical_large">
-        Click <strong>Scan QR Code</strong> to open a QR Code scanner camera view. Position a
-        QR Code in the scanner view to scan it.
-    </div>
-
-    <div class="slds-p-around_medium lgc-bg">
-        <lightning-button-menu alternative-text="Show menu" variant="border-filled" onselect={handleOnselect}>
-            <lightning-menu-item value="foodPantry" label="Food Pantry"></lightning-menu-item>
-            <lightning-menu-item value="caresCenter" label="Cares Center"></lightning-menu-item>
-            <lightning-menu-item value="schoolSupplies" label="School Supplies"></lightning-menu-item>
-            <lightning-menu-item value="northPole" label="North Pole"></lightning-menu-item>
-            <lightning-menu-item value="learningAcademy" label="WIP - Learning Academy"></lightning-menu-item>
-        </lightning-button-menu>
-
-        <span style="display:inline-block; margin-left:10px;">
-            <strong> Selected event: </strong>
-            <span class="slds-text-heading_small" style="color:#ff0000; font-weight:bold;">{selectedItemValue}</span>
-        </span>
-    </div>
-
-    <template if:true={learningAcademyVal}>
-        <c-learning-academy-panel
-            seminar-type={seminarType}
-            seminar-name={seminarName}
-            checked-in={seminarAssistanceUpdated}
-            onseminarchange={handleLearningAcademySeminarChange}>
-        </c-learning-academy-panel>
-    </template>
-
-    <div class="slds-var-m-vertical_large slds-var-p-vertical_medium slds-text-align_center slds-border_top slds-border_bottom">
-        Client ID and Name:<br/>
-        <span class="slds-text-heading_small">{clientid}<br/>{contactName}</span>
-    </div>
-
-    <template if:true={isSuspended}>
-        <div style="color: red; font-size: 48px; font-weight: bold; text-align: center;">
-            SUSPENDED
-        </div>
-    </template>
-
-    <div class="slds-align_absolute-center slds-m-vertical_large">
-        <lightning-button
-            variant="brand"
-            class="slds-var-m-left_x-small"
-            disabled={isScanButtonDisabled}
-            icon-name="utility:scan"
-            label="Scan QR Code"
-            title="Open a camera view and look for a QR Code to scan"
-            onclick={handleBeginScanClick}>
-        </lightning-button>
-    </div>
-
-    <template if:true={showSchoolSuppliesProcessing}>
-        <div class="slds-text-align_center slds-m-bottom_large">
-            <lightning-spinner
-                alternative-text="Processing School Supplies check-in"
-                size="small">
-            </lightning-spinner>
-            <div class="slds-m-top_large">
-                Processing School Supplies check-in...
+    <div class="scanner-shell">
+        <header class="scanner-header">
+            <div>
+                <div class="eyebrow">ACO CLIENT CHECK-IN</div>
+                <h1>QR Code Scanner</h1>
+                <p class="header-copy">Choose a service, then scan the client QR code and complete the visit.</p>
             </div>
-        </div>
-    </template>
 
-    <template if:true={foodPantryVal}>
-        <c-food-pantry-panel
-            contact-id={scannedBarcode}
-            contact-name={contactName}
-            holiday-active={holidayActive}
-            kids-summer-active={kidsSummerActive}
-            oncontactchange={handleFoodPantryContactChange}>
-        </c-food-pantry-panel>
-    </template>
+            <div class="service-picker">
+                <lightning-combobox
+                    name="service"
+                    label="Service"
+                    value={selectedItemValue}
+                    placeholder="Select a service"
+                    options={serviceOptions}
+                    onchange={handleOnselect}>
+                </lightning-combobox>
+            </div>
+        </header>
 
-    <template if:true={caresCenterVal}>
-        <c-cares-center-panel
-            contact-id={scannedBarcode}
-            contact-name={contactName}
-            oncontactchange={handleCaresContactChange}>
-        </c-cares-center-panel>
-    </template>
+        <template if:true={learningAcademyVal}>
+            <section class="panel-card">
+                <c-learning-academy-panel
+                    seminar-type={seminarType}
+                    seminar-name={seminarName}
+                    checked-in={seminarAssistanceUpdated}
+                    onseminarchange={handleLearningAcademySeminarChange}>
+                </c-learning-academy-panel>
+            </section>
+        </template>
 
-    <template if:true={northPoleVal}>
-        <c-north-pole-panel
-            contact-id={scannedBarcode}
-            contact-name={contactName}
-            campaign-name={nameOfCampaign}
-            checked-in={northPoleAssistanceUpdated}>
-        </c-north-pole-panel>
-    </template>
+        <section class="scan-card">
+            <template if:true={hasScannedClient}>
+                <div class="client-summary">
+                    <div class="client-avatar">
+                        <lightning-icon icon-name="standard:contact" size="medium" alternative-text="Client"></lightning-icon>
+                    </div>
+                    <div class="client-copy">
+                        <div class="eyebrow">CURRENT CLIENT</div>
+                        <div class="client-name">{contactName}</div>
+                        <div class="client-id">Client ID: {clientDisplayId}</div>
+                    </div>
+                </div>
+            </template>
 
-    <template if:true={schoolSuppliesVal}>
-        <c-school-supplies-panel
-            contact-id={scannedBarcode}
-            contact-name={contactName}
-            campaign-name={nameOfCampaignSS}
-            checked-in={schoolSuppliesAssistanceUpdated}>
-        </c-school-supplies-panel>
-    </template>
+            <template if:false={hasScannedClient}>
+                <div class="empty-client">
+                    <lightning-icon icon-name="utility:scan" size="medium" alternative-text="Scan"></lightning-icon>
+                    <div>
+                        <div class="empty-title">Ready to scan</div>
+                        <div class="empty-copy">Select the service above, then scan a client's QR code.</div>
+                    </div>
+                </div>
+            </template>
 
+            <template if:true={isSuspended}>
+                <div class="suspension-alert" role="alert">
+                    <lightning-icon icon-name="utility:error" size="small" variant="inverse" alternative-text="Suspended"></lightning-icon>
+                    <div>
+                        <div class="suspension-title">SUSPENDED</div>
+                        <div class="suspension-copy">Review the client's suspension before continuing.</div>
+                    </div>
+                </div>
+            </template>
+
+            <template if:true={showAppointmentSection}>
+                <div class={appointmentCardClass}>
+                    <div class="appointment-topline">
+                        <div>
+                            <div class="eyebrow">{appointmentLocation} APPOINTMENT</div>
+                            <div class="appointment-status-label">{appointmentStatusLabel}</div>
+                        </div>
+                        <div class={appointmentStatusPillClass}>{appointmentStatusPillLabel}</div>
+                    </div>
+
+                    <template if:true={appointmentLoading}>
+                        <div class="appointment-loading slds-is-relative">
+                            <lightning-spinner alternative-text="Checking appointment" size="small"></lightning-spinner>
+                        </div>
+                    </template>
+
+                    <template if:false={appointmentLoading}>
+                        <template if:true={hasCurrentMonthAppointment}>
+                            <div class={appointmentDateTimeClass}>
+                                {appointmentStatus.appointmentDateDisplay}
+                                <span class="appointment-divider">•</span>
+                                {appointmentStatus.appointmentTimeDisplay}
+                            </div>
+                        </template>
+
+                        <template if:false={hasCurrentMonthAppointment}>
+                            <div class={appointmentEmptyClass}>{appointmentEmptyLabel}</div>
+                        </template>
+
+                        <template if:true={appointmentReason}>
+                            <div class="appointment-reason">{appointmentReason}</div>
+                        </template>
+
+                        <template if:true={showAppointmentOverrideButton}>
+                            <div class="override-row">
+                                <lightning-button
+                                    variant="destructive"
+                                    label="Override Appointment"
+                                    title="Override the appointment requirement and check in this client"
+                                    disabled={appointmentOverrideButtonDisabled}
+                                    onclick={handleAppointmentOverride}>
+                                </lightning-button>
+                            </div>
+
+                            <template if:true={isOverridingAppointment}>
+                                <div class="appointment-loading slds-is-relative">
+                                    <lightning-spinner alternative-text="Creating appointment override" size="small"></lightning-spinner>
+                                </div>
+                            </template>
+                        </template>
+                    </template>
+                </div>
+            </template>
+
+            <div class="scan-action">
+                <lightning-button
+                    variant="brand"
+                    disabled={isScanButtonDisabled}
+                    icon-name="utility:scan"
+                    label="Scan QR Code"
+                    title="Open a camera view and look for a QR Code to scan"
+                    onclick={handleBeginScanClick}>
+                </lightning-button>
+            </div>
+
+            <template if:true={showSchoolSuppliesProcessing}>
+                <div class="processing-row">
+                    <lightning-spinner alternative-text="Processing School Supplies check-in" size="small"></lightning-spinner>
+                    <span>Processing School Supplies check-in...</span>
+                </div>
+            </template>
+        </section>
+
+        <template if:true={foodPantryVal}>
+            <section class="panel-card">
+                <c-food-pantry-panel
+                    contact-id={scannedBarcode}
+                    contact-name={contactName}
+                    holiday-active={holidayActive}
+                    kids-summer-active={kidsSummerActive}
+                    appointment-blocked={appointmentControlsBlocked}
+                    oncontactchange={handleFoodPantryContactChange}>
+                </c-food-pantry-panel>
+            </section>
+        </template>
+
+        <template if:true={caresCenterVal}>
+            <section class="panel-card">
+                <c-cares-center-panel
+                    contact-id={scannedBarcode}
+                    contact-name={contactName}
+                    appointment-blocked={appointmentControlsBlocked}
+                    admission-approved={appointmentAdmissionIsApproved}
+                    oncontactchange={handleCaresContactChange}>
+                </c-cares-center-panel>
+            </section>
+        </template>
+
+        <template if:true={northPoleVal}>
+            <section class="panel-card">
+                <c-north-pole-panel
+                    contact-id={scannedBarcode}
+                    contact-name={contactName}
+                    campaign-name={nameOfCampaign}
+                    checked-in={northPoleAssistanceUpdated}>
+                </c-north-pole-panel>
+            </section>
+        </template>
+
+        <template if:true={schoolSuppliesVal}>
+            <section class="panel-card">
+                <c-school-supplies-panel
+                    contact-id={scannedBarcode}
+                    contact-name={contactName}
+                    campaign-name={nameOfCampaignSS}
+                    checked-in={schoolSuppliesAssistanceUpdated}>
+                </c-school-supplies-panel>
+            </section>
+        </template>
+    </div>
 </template>

@@ -1,0 +1,315 @@
+:host {
+    display: block;
+    --scanner-border: #d8e1eb;
+    --scanner-text: #172b4d;
+    --scanner-muted: #5f6b7a;
+    --scanner-surface: #ffffff;
+    --scanner-background: #f5f8fb;
+    --scanner-brand: #0b5cab;
+    --scanner-success: #2e844a;
+    --scanner-success-bg: #eef8f1;
+    --scanner-danger: #ba0517;
+    --scanner-danger-bg: #fff1f2;
+}
+
+.scanner-shell {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 1rem;
+    color: var(--scanner-text);
+}
+
+.scanner-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+    gap: 1.5rem;
+    align-items: end;
+    padding: 1.25rem 1.4rem;
+    border: 1px solid var(--scanner-border);
+    border-radius: 1rem;
+    background: linear-gradient(135deg, #ffffff 0%, #f2f7fc 100%);
+    box-shadow: 0 4px 14px rgba(15, 45, 75, 0.07);
+}
+
+.scanner-header h1 {
+    margin: 0.15rem 0 0.35rem;
+    font-size: clamp(1.65rem, 4vw, 2.35rem);
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.eyebrow {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    color: var(--scanner-muted);
+}
+
+.header-copy,
+.empty-copy,
+.client-id,
+.appointment-reason {
+    color: var(--scanner-muted);
+}
+
+.header-copy {
+    margin: 0;
+    line-height: 1.45;
+}
+
+.service-picker {
+    display: grid;
+    gap: 0.55rem;
+}
+
+
+.scan-card,
+.panel-card {
+    margin-top: 1rem;
+    border: 1px solid var(--scanner-border);
+    border-radius: 1rem;
+    background: var(--scanner-surface);
+    box-shadow: 0 4px 14px rgba(15, 45, 75, 0.06);
+}
+
+.scan-card {
+    padding: 1.25rem;
+}
+
+.panel-card {
+    padding: 1rem;
+}
+
+.client-summary,
+.empty-client {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    padding: 1rem;
+    border-radius: 0.8rem;
+    background: var(--scanner-background);
+}
+
+.client-avatar {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 1px solid var(--scanner-border);
+    flex: 0 0 auto;
+}
+
+.client-name {
+    margin-top: 0.12rem;
+    font-size: 1.4rem;
+    line-height: 1.2;
+    font-weight: 800;
+}
+
+.client-id {
+    margin-top: 0.2rem;
+    font-size: 1.2rem;
+}
+
+.empty-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+}
+
+.suspension-alert {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin-top: 1rem;
+    padding: 0.9rem 1rem;
+    border-radius: 0.8rem;
+    background: var(--scanner-danger);
+    color: #ffffff;
+}
+
+.suspension-title {
+    font-size: 1.1rem;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+}
+
+.suspension-copy {
+    opacity: 0.95;
+}
+
+.appointment-card {
+    margin-top: 1rem;
+    padding: 1rem;
+    border: 2px solid var(--scanner-border);
+    border-radius: 0.8rem;
+    background: #ffffff;
+}
+
+.appointment-card-valid {
+    border-color: #91d6a6;
+    background: var(--scanner-success-bg);
+}
+
+.appointment-card-invalid {
+    border-color: #f4a6ad;
+    background: var(--scanner-danger-bg);
+}
+
+.appointment-topline {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    align-items: flex-start;
+}
+
+.appointment-status-label {
+    margin-top: 0.1rem;
+    font-size: 1.05rem;
+    font-weight: 800;
+}
+
+.status-pill {
+    flex: 0 0 auto;
+    padding: 0.28rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+}
+
+.status-pill-valid {
+    color: #1f6b38;
+    background: #dff3e5;
+}
+
+.status-pill-invalid {
+    color: #9f1020;
+    background: #ffdfe2;
+}
+
+.status-pill-neutral {
+    color: #526273;
+    background: #e7edf3;
+}
+
+.appointment-date-time {
+    margin-top: 0.8rem;
+    font-size: clamp(1.25rem, 4vw, 1.8rem);
+    line-height: 1.2;
+    font-weight: 850;
+}
+
+.appointment-date-time-valid {
+    color: var(--scanner-success);
+}
+
+.appointment-date-time-invalid {
+    color: var(--scanner-danger);
+}
+
+.appointment-divider {
+    padding: 0 0.3rem;
+    color: #74879a;
+}
+
+.appointment-reason {
+    margin-top: 0.45rem;
+    line-height: 1.4;
+}
+
+.appointment-loading {
+    min-height: 3.2rem;
+    margin-top: 0.5rem;
+}
+
+.override-row,
+.scan-action {
+    display: flex;
+    justify-content: center;
+}
+
+.override-row {
+    margin-top: 1rem;
+}
+
+.scan-action {
+    margin-top: 1.15rem;
+    padding-top: 1rem;
+    border-top: 1px solid #e8edf3;
+}
+
+.processing-row {
+    position: relative;
+    min-height: 3rem;
+    margin-top: 0.9rem;
+    padding: 0.8rem;
+    border-radius: 0.7rem;
+    text-align: center;
+    background: #f4f8fc;
+    color: var(--scanner-muted);
+}
+
+@media (min-width: 700px) {
+    :host {
+        font-size: 1.04rem;
+    }
+
+    .scanner-header h1 {
+        font-size: 2.35rem;
+    }
+
+    .eyebrow,
+    .status-pill {
+        font-size: 0.76rem;
+    }
+
+    .header-copy,
+    .empty-copy,
+    .suspension-copy,
+    .appointment-reason {
+        font-size: 1.02rem;
+    }
+
+    .client-name {
+        font-size: 1.5rem;
+    }
+
+    .client-id {
+        font-size: 0.96rem;
+    }
+
+    .empty-title,
+    .appointment-status-label {
+        font-size: 1.12rem;
+    }
+
+    .appointment-date-time {
+        font-size: 1.85rem;
+    }
+}
+
+@media (max-width: 700px) {
+    .scanner-shell {
+        padding: 0.55rem;
+    }
+
+    .scanner-header {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+        padding: 1rem;
+    }
+
+    .scan-card,
+    .panel-card {
+        padding: 0.8rem;
+        border-radius: 0.8rem;
+    }
+
+    .appointment-topline {
+        flex-direction: column;
+        gap: 0.45rem;
+    }
+}

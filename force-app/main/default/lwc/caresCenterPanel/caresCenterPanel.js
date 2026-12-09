@@ -2,16 +2,8 @@ import { LightningElement, api, wire } from 'lwc';
 import { refreshApex } from '@salesforce/apex';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
-import ASSISTANCE_DATE_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.Date_of_Assistance__c';
-import NUMBER_KIDS_FIELD from '@salesforce/schema/Case.Children_in_Your_Home_0_17__c';
-import NUMBER_HOUSEHOLD_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.Total_Number_in_Household__c';
-import FOOD_ELIGIBLE_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.Eligible_for_Food_Pantry_Shopping__c';
-import ITEM_DATE_FIELD from '@salesforce/schema/Cares_Center_Item__c.Date_Item_was_Received__c';
-import ITEM_ELIGIBLE_FIELD from '@salesforce/schema/Cares_Center_Item__c.Eligible_for_Item__c';
-import CARES_BALANCE_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.ACO_Cares_Card__c';
-import NO_SHOW_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.No_Show_Formula_for_Scanner__c';
 
-import createCaresCenterAssistance from '@salesforce/apex/createAssistance.createCaresCenterAssistance';
+import completeCaresCenterAssistance from '@salesforce/apex/createAssistance.completeCaresCenterAssistance';
 import createCaresCenterItem from '@salesforce/apex/createAssistance.createCaresCenterItem';
 import getLastAssistanceDate from '@salesforce/apex/createAssistance.getLastAssistanceDate';
 import getTotalNumberInHousehold from '@salesforce/apex/createAssistance.getTotalNumberInHousehold';
@@ -21,8 +13,8 @@ import getPaperTowel from '@salesforce/apex/createAssistance.getPaperTowel';
 import getToiletPaper from '@salesforce/apex/createAssistance.getToiletPaper';
 import getCaresCardBalance from '@salesforce/apex/createAssistance.getCaresCardBalance';
 import updateCaresCardBalance from '@salesforce/apex/createAssistance.updateCaresCardBalance';
-import getNoShowStatus from '@salesforce/apex/createAssistance.getNoShowStatus';
 import getScannedContacts from '@salesforce/apex/createAssistance.getScannedContacts';
+import getScannedContactAppointmentEndTimes from '@salesforce/apex/createAssistance.getScannedContactAppointmentEndTimes';
 import deleteScannedContact from '@salesforce/apex/createAssistance.deleteScannedContact';
 
 const CARES_CENTER_RECORD_TYPE_ID = '012Nt000000plo5IAA';
@@ -31,6 +23,9 @@ const CARES_CENTER_EVENT_TYPE = 'Cares Center';
 export default class CaresCenterPanel extends LightningElement {
     activeContactId;
     activeContactName;
+
+    @api appointmentBlocked = false;
+    @api admissionApproved = false;
 
     @api
     get contactId() {
@@ -54,60 +49,23 @@ export default class CaresCenterPanel extends LightningElement {
     caresCenterCheckedOut = false;
     isCompleteTransactionButtonDisabled = false;
     isCaresPanelLocked = false;
+    suppressEligibilityWarning = false;
 
     caresCenterData = [];
     laundryDetergentData = [];
     paperTowelData = [];
     toiletPaperData = [];
 
-    caresCenterDateColumns = [
-        { label: 'Last Cares Center Visit', fieldName: ASSISTANCE_DATE_FIELD.fieldApiName, type: 'text', resizable: false },
-        {
-            label: 'Eligible',
-            fieldName: FOOD_ELIGIBLE_FIELD.fieldApiName,
-            type: 'text',
-            resizable: false,
-            cellAttributes: { class: { fieldName: 'eligibleClass' } }
-        }
-    ];
-
-    caresNoShowStatusColumns = [
-        { label: 'No Show for Last Visit?', fieldName: NO_SHOW_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
-
-    householdSizeColumns = [
-        { label: 'Total # in Household', fieldName: NUMBER_HOUSEHOLD_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
-
-    numberKidsColumns = [
-        { label: '# of Children', fieldName: NUMBER_KIDS_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
-
-    laundryDetergentColumns = this.buildItemColumns('Laundry Detergent');
-    paperTowelColumns = this.buildItemColumns('Paper Towel');
-    toiletPaperColumns = this.buildItemColumns('Toilet Paper');
-
-    caresCardBalanceColumns = [
-        { label: 'Cares Account Balance', fieldName: CARES_BALANCE_FIELD.fieldApiName, type: 'currency', resizable: false,
-            typeAttributes: { maximumFractionDigits: '2', currencyCode: 'USD' }, cellAttributes: { alignment: 'left' } }
-    ];
-
     @wire(getLastAssistanceDate, { contactId: '$activeContactId', recordTypeId: CARES_CENTER_RECORD_TYPE_ID })
     wiredCaresCenterDate(result) {
         this.caresCenterDateResult = result;
 
         if (result.data) {
-            this.caresCenterData = result.data.map(row => ({
-                ...row,
-                eligibleClass: this.getEligibilityClass(row.Eligible_for_Food_Pantry_Shopping__c)
-            }));
+            this.caresCenterData = result.data;
         } else if (result.error && this.activeContactId) {
             this.showToast('Cares Visit Error', this.reduceError(result.error), 'error');
         }
     }
-
-    @wire(getNoShowStatus, { contactId: '$activeContactId', recordTypeId: CARES_CENTER_RECORD_TYPE_ID })
-    caresNoShowStatusResult;
 
     @wire(getTotalNumberInHousehold, { contactId: '$activeContactId' })
     totalNumberInHouseholdResult;
@@ -157,8 +115,112 @@ export default class CaresCenterPanel extends LightningElement {
     @wire(getScannedContacts, { eventType: CARES_CENTER_EVENT_TYPE })
     wiredScannedContactsCaresResult;
 
+    @wire(getScannedContactAppointmentEndTimes, { eventType: CARES_CENTER_EVENT_TYPE })
+    wiredCaresAppointmentEndTimesResult;
+
+    get caresAppointmentEndTimes() {
+        return this.wiredCaresAppointmentEndTimesResult?.data || {};
+    }
+
     get caresScannedContacts() {
         return this.wiredScannedContactsCaresResult?.data || [];
+    }
+
+    get caresVisit() {
+        return this.caresCenterData?.[0] || null;
+    }
+
+    get caresLastVisitDate() {
+        return this.caresVisit?.Date_of_Assistance__c || null;
+    }
+
+    get caresNotEligible() {
+        return !this.suppressEligibilityWarning
+            && !this.admissionApproved
+            && this.caresVisit?.Eligible_for_Food_Pantry_Shopping__c === 'No';
+    }
+
+    get caresWasNoShow() {
+        return Boolean(this.caresVisit?.No_Show__c);
+    }
+
+    get caresVisitSummaryClass() {
+        return this.caresWasNoShow
+            ? 'visit-summary-grid'
+            : 'visit-summary-grid visit-summary-grid-single';
+    }
+
+    get householdSize() {
+        return this.totalNumberInHouseholdResult?.data?.[0]?.Total_Number_in_Household__c ?? '—';
+    }
+
+    get numberKids() {
+        return this.numberKidsResult?.data?.[0]?.Children_in_Your_Home_0_17__c ?? '—';
+    }
+
+    get caresCardBalance() {
+        return this.caresCardBalanceResult?.data?.[0]?.ACO_Cares_Card__c ?? 0;
+    }
+
+    get careItems() {
+        return [
+            this.buildCareItem('Laundry Detergent', this.laundryDetergentData),
+            this.buildCareItem('Paper Towel', this.paperTowelData),
+            this.buildCareItem('Toilet Paper', this.toiletPaperData)
+        ];
+    }
+
+    buildCareItem(name, data) {
+        const row = data?.[0] || { Name: name };
+        const eligibility = row.Eligible_for_Item__c || '—';
+        const checked = Boolean(this.selectedRowsByItem[name]?.length);
+
+        let eligibilityClass = 'eligibility-neutral';
+        if (eligibility === 'Yes') eligibilityClass = 'eligibility-success';
+        if (eligibility === 'No') eligibilityClass = 'eligibility-danger';
+
+        return {
+            name,
+            lastDate: row.Date_Item_was_Received__c || null,
+            eligibility,
+            eligibilityClass,
+            checked,
+            cardClass: checked ? 'item-card item-card-selected' : 'item-card'
+        };
+    }
+
+    get hasCaresScannedContacts() {
+        return this.caresScannedContacts.length > 0;
+    }
+
+    get caresScannedContactCount() {
+        return this.caresScannedContacts.length;
+    }
+
+    get caresScannedContactsDisplay() {
+        return this.caresScannedContacts.map(contact => ({
+            ...contact,
+            appointmentEndTime: this.caresAppointmentEndTimes?.[contact.Contact_ID__c] || null,
+            className: contact.Contact_ID__c === this.activeContactId
+                ? 'contact-button contact-button-active'
+                : 'contact-button'
+        }));
+    }
+
+    get controlsDisabled() {
+        return this.isCaresPanelLocked || this.appointmentBlocked;
+    }
+
+    get completeTransactionDisabled() {
+        return this.isCompleteTransactionButtonDisabled || this.controlsDisabled || !this.activeContactId;
+    }
+
+    get contactSwitchDisabled() {
+        return this.isCaresPanelLocked;
+    }
+
+    get removeContactDisabled() {
+        return this.controlsDisabled || !this.activeContactId;
     }
 
     get formattedTotalAmount() {
@@ -169,46 +231,17 @@ export default class CaresCenterPanel extends LightningElement {
         return Object.values(this.selectedRowsByItem).flat();
     }
 
-    buildItemColumns(label) {
-        return [
-            { label, fieldName: ITEM_DATE_FIELD.fieldApiName, type: 'text', resizable: false },
-            {
-                label: 'Eligible',
-                fieldName: ITEM_ELIGIBLE_FIELD.fieldApiName,
-                type: 'text',
-                resizable: false,
-                cellAttributes: { class: { fieldName: 'eligibleClass' } }
-            }
-        ];
-    }
-
     formatItemRows(data, itemName, placeholderPrefix) {
         if (!data || data.length === 0) {
             return [{
                 Id: `${placeholderPrefix}-${this.activeContactId || 'none'}`,
                 Name: itemName,
                 Date_Item_was_Received__c: null,
-                Eligible_for_Item__c: null,
-                eligibleClass: ''
+                Eligible_for_Item__c: null
             }];
         }
 
-        return data.map(row => ({
-            ...row,
-            eligibleClass: this.getEligibilityClass(row.Eligible_for_Item__c)
-        }));
-    }
-
-    getEligibilityClass(value) {
-        if (value === 'No') {
-            return 'slds-text-color_error slds-text-title_bold';
-        }
-
-        if (value === 'Yes') {
-            return 'slds-text-color_success slds-text-title_bold';
-        }
-
-        return '';
+        return data;
     }
 
     resetTransactionState() {
@@ -217,18 +250,28 @@ export default class CaresCenterPanel extends LightningElement {
         this.caresCenterCheckedOut = false;
         this.isCompleteTransactionButtonDisabled = false;
         this.isCaresPanelLocked = false;
+        this.suppressEligibilityWarning = false;
     }
 
-    handleRowSelection(event) {
-        if (this.isCaresPanelLocked) {
+    handleItemToggle(event) {
+        if (this.controlsDisabled) {
             return;
         }
 
         const itemName = event.currentTarget.dataset.item;
+        const row = this.getCaresItemRow(itemName);
+
         this.selectedRowsByItem = {
             ...this.selectedRowsByItem,
-            [itemName]: event.detail.selectedRows
+            [itemName]: event.currentTarget.checked && row ? [row] : []
         };
+    }
+
+    getCaresItemRow(itemName) {
+        if (itemName === 'Laundry Detergent') return this.laundryDetergentData?.[0] || null;
+        if (itemName === 'Paper Towel') return this.paperTowelData?.[0] || null;
+        if (itemName === 'Toilet Paper') return this.toiletPaperData?.[0] || null;
+        return null;
     }
 
     async handleCaresCenterCheckOut() {
@@ -244,12 +287,6 @@ export default class CaresCenterPanel extends LightningElement {
                 throw new Error('No Cares Center contact is currently selected.');
             }
 
-            await createCaresCenterAssistance({
-                contactId: checkoutContactId,
-                recordTypeId: CARES_CENTER_RECORD_TYPE_ID,
-                amountSpent: checkoutTotalAmount
-            });
-
             for (const row of selectedRows) {
                 if (row.Name === 'Laundry Detergent' || row.Name === 'Paper Towel' || row.Name === 'Toilet Paper') {
                     await createCaresCenterItem({
@@ -263,6 +300,16 @@ export default class CaresCenterPanel extends LightningElement {
                 contactId: checkoutContactId,
                 amount: checkoutTotalAmount
             });
+
+            await completeCaresCenterAssistance({
+                contactId: checkoutContactId,
+                recordTypeId: CARES_CENTER_RECORD_TYPE_ID,
+                amountSpent: checkoutTotalAmount
+            });
+
+            // Keep the just-completed visit from turning into an immediate
+            // "Not Eligible" warning for the next visit.
+            this.suppressEligibilityWarning = true;
 
             await this.deleteScannedContactForContact(checkoutContactId, false);
             await this.refreshCaresData();
@@ -278,7 +325,7 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     handleKeyUpAdd(event) {
-        if (this.isCaresPanelLocked) {
+        if (this.controlsDisabled) {
             return;
         }
 
@@ -289,7 +336,7 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     handleKeyUpSubtract(event) {
-        if (this.isCaresPanelLocked) {
+        if (this.controlsDisabled) {
             return;
         }
 
@@ -300,7 +347,7 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     handleAddToTotal(event) {
-        if (this.isCaresPanelLocked) {
+        if (this.controlsDisabled) {
             return;
         }
 
@@ -314,7 +361,7 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     handleSubtractFromTotal(event) {
-        if (this.isCaresPanelLocked) {
+        if (this.controlsDisabled) {
             return;
         }
 
@@ -328,7 +375,7 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     handleResetTotalAmount() {
-        if (this.isCaresPanelLocked) {
+        if (this.controlsDisabled) {
             return;
         }
 
@@ -336,7 +383,7 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     async handleRefreshCares() {
-        if (this.isCaresPanelLocked) {
+        if (this.controlsDisabled) {
             return;
         }
 
@@ -351,7 +398,7 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     async handleSwitchContactCares(event) {
-        if (this.isCaresPanelLocked) {
+        if (this.contactSwitchDisabled) {
             return;
         }
 
@@ -375,7 +422,7 @@ export default class CaresCenterPanel extends LightningElement {
     }
 
     async handleCaresCenterDeleteScan() {
-        if (this.isCaresPanelLocked) {
+        if (this.controlsDisabled) {
             return;
         }
 
@@ -414,7 +461,6 @@ export default class CaresCenterPanel extends LightningElement {
         const refreshes = [];
 
         if (this.caresCenterDateResult) refreshes.push(refreshApex(this.caresCenterDateResult));
-        if (this.caresNoShowStatusResult) refreshes.push(refreshApex(this.caresNoShowStatusResult));
         if (this.totalNumberInHouseholdResult) refreshes.push(refreshApex(this.totalNumberInHouseholdResult));
         if (this.numberKidsResult) refreshes.push(refreshApex(this.numberKidsResult));
         if (this.caresCardBalanceResult) refreshes.push(refreshApex(this.caresCardBalanceResult));
@@ -422,6 +468,10 @@ export default class CaresCenterPanel extends LightningElement {
         if (this.paperTowelResult) refreshes.push(refreshApex(this.paperTowelResult));
         if (this.toiletPaperResult) refreshes.push(refreshApex(this.toiletPaperResult));
         if (this.wiredScannedContactsCaresResult) refreshes.push(refreshApex(this.wiredScannedContactsCaresResult));
+        if (this.wiredCaresAppointmentEndTimesResult) refreshes.push(refreshApex(this.wiredCaresAppointmentEndTimesResult));
+
+        const counter = this.template.querySelector('c-scanner-checkout-counters');
+        if (counter) refreshes.push(counter.refreshCounts());
 
         await Promise.all(refreshes);
     }
@@ -429,9 +479,14 @@ export default class CaresCenterPanel extends LightningElement {
     @api
     async refreshScannedContactList() {
         try {
+            const refreshes = [];
             if (this.wiredScannedContactsCaresResult) {
-                await refreshApex(this.wiredScannedContactsCaresResult);
+                refreshes.push(refreshApex(this.wiredScannedContactsCaresResult));
             }
+            if (this.wiredCaresAppointmentEndTimesResult) {
+                refreshes.push(refreshApex(this.wiredCaresAppointmentEndTimesResult));
+            }
+            await Promise.all(refreshes);
         } catch (error) {
             console.error('Error refreshing Cares scanned contact list:', error);
         }

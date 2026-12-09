@@ -1,28 +1,81 @@
 <template>
-    <lightning-datatable
-        key-field="Id"
-        data={schoolSuppliesDateResult.data}
-        columns={schoolSuppliesDateColumns}
-        hide-checkbox-column>
-    </lightning-datatable>
-
-    <lightning-datatable
-        key-field="Id"
-        data={numberKidsSchoolSuppliesResult.data}
-        columns={numberKidsSchoolSuppliesColumns}
-        hide-checkbox-column>
-    </lightning-datatable>
-
-    <lightning-datatable
-        key-field="Id"
-        data={schoolSuppliesChildInfoResult.data}
-        columns={schoolSuppliesChildInfoColumns}>
-    </lightning-datatable>
-
-    <template if:true={checkedIn}>
-        <div class="slds-text-align_center">
-            <span class="slds-text-heading_large">School Supplies Checked In</span>
+    <div class="panel-shell">
+        <div class="panel-heading">
+            <div>
+                <div class="eyebrow">EVENT DETAILS</div>
+                <h2>School Supplies</h2>
+                <template if:true={activeContactName}>
+                    <div class="contact-caption">{activeContactName}</div>
+                </template>
+            </div>
         </div>
-        <br><br><br>
-    </template>
+
+        <div class="stat-grid">
+            <div class="stat-card">
+                <div class="stat-label">Last School Supplies Application</div>
+                <div class="stat-value stat-value-small">
+                    <template if:true={lastSchoolSuppliesDate}>
+                        <lightning-formatted-date-time
+                            value={lastSchoolSuppliesDate}
+                            year="numeric"
+                            month="short"
+                            day="2-digit"
+                            time-zone="UTC">
+                        </lightning-formatted-date-time>
+                    </template>
+                    <template if:false={lastSchoolSuppliesDate}>None</template>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="children-card">
+            <div class="section-heading">
+                <div>
+                    <div class="eyebrow">REGISTERED CHILDREN</div>
+                    <h3>School supplies list</h3>
+                </div>
+                <span class="count-pill">{schoolSuppliesChildCount}</span>
+            </div>
+
+            <template if:true={hasSchoolSuppliesChildren}>
+                <div class="children-grid">
+                    <template for:each={schoolSuppliesChildren} for:item="child">
+                        <div key={child.Id} class="child-card">
+                            <div class="child-name-row">
+                                <div class="child-name">{child.Child_Name__c}</div>
+                                <template if:true={checkedIn}>
+                                    <span class="checked-in-pill">
+                                        <lightning-icon icon-name="utility:success" size="xx-small" alternative-text="Checked in"></lightning-icon>
+                                        Checked In
+                                    </span>
+                                </template>
+                            </div>
+                            <div class="child-meta">
+                                <span>Grade</span>
+                                <strong>{child.Child_Grade__c}</strong>
+                            </div>
+                            <div class="child-meta">
+                                <span>Gender</span>
+                                <strong>{child.Child_Gender__c}</strong>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <template if:false={hasSchoolSuppliesChildren}>
+                <div class="empty-list">No registered children found for this campaign.</div>
+            </template>
+        </div>
+
+        <template if:true={checkedIn}>
+            <div class="success-banner">
+                <lightning-icon icon-name="utility:success" size="small" alternative-text="Checked in"></lightning-icon>
+                <span>School Supplies Checked In</span>
+            </div>
+        </template>
+
+        <c-scanner-checkout-counters service-name="School Supplies"></c-scanner-checkout-counters>
+    </div>
 </template>

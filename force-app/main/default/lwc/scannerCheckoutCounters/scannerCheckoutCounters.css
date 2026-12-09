@@ -1,0 +1,11 @@
+:host { display: block; }
+.counter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; margin-top: 1rem; }
+.counter-card { min-width: 0; padding: 0.85rem 1rem; border: 1px solid #cddbeb; border-radius: 0.75rem; background: #f5f9fd; text-align: center; }
+.counter-label { font-size: 0.7rem; font-weight: 850; letter-spacing: 0.06em; color: #5f6b7a; }
+.counter-number { margin-top: 0.2rem; font-size: 1.8rem; line-height: 1; font-weight: 900; color: #0b5cab; }
+.counter-subtitle { margin-top: 0.3rem; font-size: 0.78rem; color: #5f6b7a; white-space: normal; }
+@media (min-width: 700px) {
+  .counter-label { font-size: 0.75rem; }
+  .counter-number { font-size: 2rem; }
+  .counter-subtitle { font-size: 0.84rem; }
+}

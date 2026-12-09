@@ -13,6 +13,8 @@ import scannerPing from '@salesforce/apex/createAssistance.scannerPing';
 import updateSeminarAssistance from '@salesforce/apex/createAssistance.updateSeminarAssistance';
 import isContactSuspended from '@salesforce/apex/createAssistance.isContactSuspended';
 import createScannedContact from '@salesforce/apex/createAssistance.createScannedContact';
+import getCurrentMonthAppointmentStatus from '@salesforce/apex/createAssistance.getCurrentMonthAppointmentStatus';
+import createOrUpdateWalkInAppointment from '@salesforce/apex/createAssistance.createOrUpdateWalkInAppointment';
 
 const CARES_CENTER_RECORD_TYPE_ID = '012Nt000000plo5IAA';
 const CARES_CENTER_EVENT_TYPE = 'Cares Center';
@@ -55,12 +57,163 @@ export default class BarcodeScanner extends LightningElement {
     heartbeatInterval;
     heartbeatInProgress = false;
 
+    appointmentStatus;
+    appointmentLoading = false;
+    appointmentLookupFailed = false;
+    awaitingAppointmentOverride = false;
+    isOverridingAppointment = false;
+    appointmentAdmissionApproved = false;
+    selectedFromActiveShopper = false;
+
     get isScanButtonDisabled() {
-        return this.scanButtonDisabled || this.isProcessingScan;
+        return this.scanButtonDisabled || this.isProcessingScan || this.isOverridingAppointment;
     }
 
     get showSchoolSuppliesProcessing() {
         return this.schoolSuppliesVal && this.isProcessingScan;
+    }
+
+    get serviceOptions() {
+        return [
+            { label: 'Food Pantry', value: 'foodPantry' },
+            { label: 'Cares Center', value: 'caresCenter' },
+            { label: 'School Supplies', value: 'schoolSupplies' },
+            { label: 'North Pole', value: 'northPole' },
+            { label: 'WIP - Learning Academy', value: 'learningAcademy' }
+        ];
+    }
+
+    get hasScannedClient() {
+        return Boolean(this.scannedBarcode);
+    }
+
+    get clientDisplayId() {
+        return this.clientid || '—';
+    }
+
+    get appointmentLocation() {
+        if (this.foodPantryVal) return 'Food Pantry';
+        if (this.caresCenterVal) return 'Cares Center';
+        if (this.schoolSuppliesVal) return 'School Supplies';
+        if (this.northPoleVal) return 'North Pole';
+        return null;
+    }
+
+    get appointmentReviewRequired() {
+        return Boolean(this.appointmentLocation);
+    }
+
+    get showAppointmentSection() {
+        return Boolean(this.scannedBarcode && this.appointmentLocation);
+    }
+
+    get hasCurrentMonthAppointment() {
+        return Boolean(this.appointmentStatus?.appointmentId);
+    }
+
+    // North Pole requires an Accepted appointment, but not a specific arrival time.
+    isAppointmentAcceptable(status) {
+        return this.northPoleVal ? Boolean(status?.appointmentId) : Boolean(status?.isOnTime);
+    }
+
+    get appointmentAdmissionIsApproved() {
+        return Boolean(
+            this.appointmentAdmissionApproved
+            || this.isAppointmentAcceptable(this.appointmentStatus)
+            || this.appointmentStatus?.wasOverridden
+        );
+    }
+
+    get appointmentControlsBlocked() {
+        if (!this.scannedBarcode || !this.appointmentReviewRequired) {
+            return false;
+        }
+
+        if (this.isOverridingAppointment) {
+            return true;
+        }
+
+        if (this.appointmentAdmissionIsApproved) {
+            return false;
+        }
+
+        return this.appointmentLoading || this.awaitingAppointmentOverride;
+    }
+
+    get appointmentDateTimeClass() {
+        return this.appointmentAdmissionIsApproved
+            ? 'appointment-date-time appointment-date-time-valid'
+            : 'appointment-date-time appointment-date-time-invalid';
+    }
+
+    get appointmentCardClass() {
+        if (this.appointmentLoading) return 'appointment-card';
+        return this.appointmentAdmissionIsApproved
+            ? 'appointment-card appointment-card-valid'
+            : 'appointment-card appointment-card-invalid';
+    }
+
+    get appointmentStatusLabel() {
+        if (this.appointmentLoading) return 'Checking appointment';
+        if (this.appointmentStatus?.wasOverridden) return 'Staff override approved';
+        if (this.northPoleVal && this.hasCurrentMonthAppointment) return 'Appointment information';
+        if (this.selectedFromActiveShopper) return 'Client is already checked in';
+        if (this.appointmentStatus?.isOnTime) return 'Client is within the arrival window';
+        if (this.appointmentAdmissionApproved) return 'Client is already checked in';
+        return 'Staff review required';
+    }
+
+    get appointmentStatusPillClass() {
+        if (this.appointmentLoading) return 'status-pill status-pill-neutral';
+        return this.appointmentAdmissionIsApproved
+            ? 'status-pill status-pill-valid'
+            : 'status-pill status-pill-invalid';
+    }
+
+    get appointmentStatusPillLabel() {
+        if (this.appointmentLoading) return 'CHECKING';
+        if (this.appointmentStatus?.wasOverridden) return 'OVERRIDE';
+        if (this.northPoleVal && this.hasCurrentMonthAppointment) return 'INFO';
+        if (this.selectedFromActiveShopper) return 'CHECKED IN';
+        if (this.appointmentStatus?.isOnTime) return 'ON TIME';
+        if (this.appointmentAdmissionApproved) return 'CHECKED IN';
+        return 'REVIEW';
+    }
+
+    get appointmentEmptyClass() {
+        return 'appointment-date-time appointment-date-time-invalid';
+    }
+
+    get appointmentEmptyLabel() {
+        return this.northPoleVal && this.appointmentLookupFailed
+            ? 'Appointment details unavailable'
+            : 'No appointment this month';
+    }
+
+    get appointmentReason() {
+        if (this.northPoleVal && this.appointmentLookupFailed) {
+            return 'Could not verify the appointment. Please scan again.';
+        }
+
+        if (this.northPoleVal && this.hasCurrentMonthAppointment && !this.appointmentStatus?.wasOverridden) return '';
+
+        if (this.selectedFromActiveShopper) {
+            return 'Client is already checked in and can continue shopping.';
+        }
+
+        if (this.appointmentAdmissionApproved && !this.appointmentStatus?.isOnTime && !this.appointmentStatus?.wasOverridden) {
+            return 'Client is already checked in and can continue shopping.';
+        }
+
+        return this.appointmentStatus?.reason || '';
+    }
+
+    get showAppointmentOverrideButton() {
+        return this.appointmentReviewRequired && this.awaitingAppointmentOverride && !this.isAppointmentAcceptable(this.appointmentStatus);
+    }
+
+    get appointmentOverrideButtonDisabled() {
+        return this.isProcessingScan || this.isOverridingAppointment;
     }
 
     get hasSelectedEvent() {
@@ -193,14 +346,17 @@ export default class BarcodeScanner extends LightningElement {
                 console.error('Error dismissing scanner:', error);
             }
 
+            this.resetAppointmentState();
             this.scannedBarcode = scannedContactId;
-            await this.handleSuccessfulScan();
+            const checkInCompleted = await this.handleSuccessfulScan();
 
-            this.showToast(
-                'Successful Scan',
-                'QR Code scanned successfully.',
-                'success'
-            );
+            if (checkInCompleted) {
+                this.showToast(
+                    'Successful Scan',
+                    'QR Code scanned and checked in successfully.',
+                    'success'
+                );
+            }
         } catch (error) {
             this.handleScanError(error);
         } finally {
@@ -221,9 +377,81 @@ export default class BarcodeScanner extends LightningElement {
         this.seminarAssistanceUpdated = false;
         this.isSuspended = false;
         this.locationSuspended = '';
+        this.resetAppointmentState();
     }
 
-    async handleSuccessfulScan() {
+    resetAppointmentState() {
+        // Never show the previous North Pole client as checked in.
+        this.northPoleAssistanceUpdated = false;
+        this.appointmentStatus = null;
+        this.appointmentLoading = false;
+        this.appointmentLookupFailed = false;
+        this.awaitingAppointmentOverride = false;
+        this.isOverridingAppointment = false;
+        this.appointmentAdmissionApproved = false;
+        this.selectedFromActiveShopper = false;
+    }
+
+    async loadAppointmentStatus() {
+        if (!this.scannedBarcode || !this.appointmentLocation) {
+            this.appointmentStatus = null;
+            return null;
+        }
+
+        this.appointmentLoading = true;
+
+        try {
+            const result = await getCurrentMonthAppointmentStatus({
+                contactId: this.scannedBarcode,
+                location: this.appointmentLocation
+            });
+
+            this.appointmentStatus = result;
+            return result;
+        } finally {
+            this.appointmentLoading = false;
+        }
+    }
+
+    async handleSuccessfulScan(skipAppointmentCheck = false) {
+        if (this.caresCenterVal) {
+            this.locationSuspended = CARES_CENTER_EVENT_TYPE;
+        } else if (this.foodPantryVal) {
+            this.locationSuspended = FOOD_PANTRY_EVENT_TYPE;
+        } else {
+            this.locationSuspended = '';
+        }
+
+        if (this.appointmentLocation && !skipAppointmentCheck) {
+            let appointmentResult;
+
+            if (this.northPoleVal) {
+                // A lookup failure is not proof that no appointment exists.
+                // Stop check-in and let staff rescan rather than creating a CMA.
+                try {
+                    appointmentResult = await this.loadAppointmentStatus();
+                } catch (error) {
+                    this.appointmentStatus = null;
+                    this.appointmentLookupFailed = true;
+                    throw error;
+                }
+            } else {
+                appointmentResult = await this.loadAppointmentStatus();
+            }
+
+            if (this.appointmentReviewRequired && !this.isAppointmentAcceptable(appointmentResult)) {
+                this.appointmentAdmissionApproved = false;
+                this.selectedFromActiveShopper = false;
+                this.awaitingAppointmentOverride = true;
+                await this.checkSuspensionStatus();
+                return false;
+            }
+
+            this.appointmentAdmissionApproved = true;
+            this.selectedFromActiveShopper = false;
+            this.awaitingAppointmentOverride = false;
+        }
+
         const actions = [];
 
         if (this.northPoleVal) {
@@ -235,12 +463,10 @@ export default class BarcodeScanner extends LightningElement {
         }
 
         if (this.caresCenterVal) {
-            this.locationSuspended = CARES_CENTER_EVENT_TYPE;
             actions.push(this.startCaresCenterVisit());
         }
 
         if (this.foodPantryVal) {
-            this.locationSuspended = FOOD_PANTRY_EVENT_TYPE;
             actions.push(this.startFoodPantryVisit());
         }
 
@@ -250,16 +476,71 @@ export default class BarcodeScanner extends LightningElement {
 
         await Promise.all(actions);
         await this.checkSuspensionStatus();
+        return true;
+    }
+
+    async handleAppointmentOverride() {
+        if (
+            !this.scannedBarcode ||
+            !this.appointmentReviewRequired ||
+            (this.northPoleVal && !this.showAppointmentOverrideButton) ||
+            this.isOverridingAppointment
+        ) {
+            return;
+        }
+
+        this.isOverridingAppointment = true;
+
+        try {
+            const result = await createOrUpdateWalkInAppointment({
+                contactId: this.scannedBarcode,
+                location: this.appointmentLocation
+            });
+
+            this.appointmentStatus = result;
+            this.appointmentAdmissionApproved = true;
+            this.selectedFromActiveShopper = false;
+            this.awaitingAppointmentOverride = false;
+
+            await this.handleSuccessfulScan(true);
+
+            this.showToast(
+                'Override Approved',
+                'Override approved. The client was checked in.',
+                'success'
+            );
+        } catch (error) {
+            this.showToast(
+                'Appointment Override Failed',
+                this.reduceError(error),
+                'error',
+                'sticky'
+            );
+        } finally {
+            this.isOverridingAppointment = false;
+        }
     }
 
     async checkInNorthPole() {
         await updateNorthPoleAssistance({ contactId: this.scannedBarcode });
         this.northPoleAssistanceUpdated = true;
+
+        await Promise.resolve();
+        const panel = this.template.querySelector('c-north-pole-panel');
+        if (panel?.refreshNorthPoleData) {
+            await panel.refreshNorthPoleData();
+        }
     }
 
     async checkInSchoolSupplies() {
         await updateSchoolSuppliesAssistance({ contactId: this.scannedBarcode });
         this.schoolSuppliesAssistanceUpdated = true;
+
+        await Promise.resolve();
+        const panel = this.template.querySelector('c-school-supplies-panel');
+        if (panel?.refreshSchoolSuppliesData) {
+            await panel.refreshSchoolSuppliesData();
+        }
     }
 
     async startCaresCenterVisit() {
@@ -293,6 +574,12 @@ export default class BarcodeScanner extends LightningElement {
             seminarName: this.seminarName
         });
         this.seminarAssistanceUpdated = true;
+
+        await Promise.resolve();
+        const panel = this.template.querySelector('c-learning-academy-panel');
+        if (panel?.refreshCheckoutCounts) {
+            await panel.refreshCheckoutCounts();
+        }
     }
 
     async checkSuspensionStatus() {
@@ -370,6 +657,8 @@ export default class BarcodeScanner extends LightningElement {
         this.contactName = null;
         this.clientid = null;
         this.isSuspended = false;
+        this.locationSuspended = '';
+        this.resetAppointmentState();
     }
 
 
@@ -377,14 +666,36 @@ export default class BarcodeScanner extends LightningElement {
         this.scannedBarcode = event.detail.contactId;
         this.contactName = event.detail.contactName;
         this.locationSuspended = CARES_CENTER_EVENT_TYPE;
-        await this.checkSuspensionStatus();
+        this.awaitingAppointmentOverride = false;
+        this.appointmentAdmissionApproved = true;
+        this.selectedFromActiveShopper = true;
+
+        try {
+            await Promise.all([
+                this.checkSuspensionStatus(),
+                this.loadAppointmentStatus()
+            ]);
+        } catch (error) {
+            console.error('Error refreshing Cares Center contact status:', error);
+        }
     }
 
     async handleFoodPantryContactChange(event) {
         this.scannedBarcode = event.detail.contactId;
         this.contactName = event.detail.contactName;
         this.locationSuspended = FOOD_PANTRY_EVENT_TYPE;
-        await this.checkSuspensionStatus();
+        this.awaitingAppointmentOverride = false;
+        this.appointmentAdmissionApproved = true;
+        this.selectedFromActiveShopper = true;
+
+        try {
+            await Promise.all([
+                this.checkSuspensionStatus(),
+                this.loadAppointmentStatus()
+            ]);
+        } catch (error) {
+            console.error('Error refreshing Food Pantry contact status:', error);
+        }
     }
 
     showToast(title, message, variant = 'info', mode = 'dismissable') {

@@ -2,15 +2,9 @@ import { LightningElement, api, wire } from 'lwc';
 import { refreshApex } from '@salesforce/apex';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
-import ASSISTANCE_DATE_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.Date_of_Assistance__c';
-import CHILD_NAME_SS_FIELD from '@salesforce/schema/SS_Child__C.Child_Name__c';
-import CHILD_GENDER_SS_FIELD from '@salesforce/schema/SS_Child__C.Child_Gender__c';
-import CHILD_GRADE_SS_FIELD from '@salesforce/schema/SS_Child__C.Child_Grade__c';
-import NUMBER_KIDS_SS_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.of_Children_Receiving_School_Supplies__c';
 
 import getLastAssistanceDate from '@salesforce/apex/createAssistance.getLastAssistanceDate';
 import getSchoolSuppliesChildInfo from '@salesforce/apex/createAssistance.getSchoolSuppliesChildInfo';
-import getNumberBackpacks from '@salesforce/apex/createAssistance.getNumberBackpacks';
 
 const SCHOOL_SUPPLIES_RECORD_TYPE_ID = '012390000006CF1AAM';
 
@@ -37,36 +31,39 @@ export default class SchoolSuppliesPanel extends LightningElement {
         this.activeContactName = value;
     }
 
-    schoolSuppliesDateColumns = [
-        { label: 'Last School Supplies Application', fieldName: ASSISTANCE_DATE_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
-
-    numberKidsSchoolSuppliesColumns = [
-        { label: '# Kids For School Supplies', fieldName: NUMBER_KIDS_SS_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
-
-    schoolSuppliesChildInfoColumns = [
-        { label: 'Name of Child', fieldName: CHILD_NAME_SS_FIELD.fieldApiName, type: 'text', resizable: false },
-        { label: 'Grade', fieldName: CHILD_GRADE_SS_FIELD.fieldApiName, type: 'text', resizable: false },
-        { label: 'Gender', fieldName: CHILD_GENDER_SS_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
-
     @wire(getLastAssistanceDate, { contactId: '$activeContactId', recordTypeId: SCHOOL_SUPPLIES_RECORD_TYPE_ID })
     schoolSuppliesDateResult;
 
-    @wire(getNumberBackpacks, { contactId: '$activeContactId', recordTypeId: SCHOOL_SUPPLIES_RECORD_TYPE_ID })
-    numberKidsSchoolSuppliesResult;
-
     @wire(getSchoolSuppliesChildInfo, { contactId: '$activeContactId', campaignName: '$campaignName' })
     schoolSuppliesChildInfoResult;
+
+    get lastSchoolSuppliesDate() {
+        return this.schoolSuppliesDateResult?.data?.[0]?.Date_of_Assistance__c || null;
+    }
+
+    get schoolSuppliesChildren() {
+        return [...(this.schoolSuppliesChildInfoResult?.data || [])].sort((a, b) =>
+            (a.Child_Name__c || '').localeCompare(b.Child_Name__c || '', undefined, { sensitivity: 'base' })
+        );
+    }
+
+    get hasSchoolSuppliesChildren() {
+        return this.schoolSuppliesChildren.length > 0;
+    }
+
+    get schoolSuppliesChildCount() {
+        return this.schoolSuppliesChildren.length;
+    }
 
     @api
     async refreshSchoolSuppliesData() {
         const refreshes = [];
 
         if (this.schoolSuppliesDateResult) refreshes.push(refreshApex(this.schoolSuppliesDateResult));
-        if (this.numberKidsSchoolSuppliesResult) refreshes.push(refreshApex(this.numberKidsSchoolSuppliesResult));
         if (this.schoolSuppliesChildInfoResult) refreshes.push(refreshApex(this.schoolSuppliesChildInfoResult));
+
+        const counter = this.template.querySelector('c-scanner-checkout-counters');
+        if (counter) refreshes.push(counter.refreshCounts());
 
         try {
             await Promise.all(refreshes);

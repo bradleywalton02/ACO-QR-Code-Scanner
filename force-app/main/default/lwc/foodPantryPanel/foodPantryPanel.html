@@ -1,176 +1,234 @@
 <template>
-    <div class="slds-col slds-size_10-of-12">
-        <lightning-input
-            type="number"
-            name="pounds"
-            label="Enter Food Pantry Pounds"
-            value={poundsValue}
-            disabled={isFoodPanelLocked}
-            onchange={handlePounds}>
-        </lightning-input>
-    </div>
-
-    <br>
-
-    <lightning-datatable
-        key-field="Id"
-        data={foodPantryDateData}
-        columns={foodPantryDateColumns}
-        hide-checkbox-column>
-    </lightning-datatable>
-
-    <lightning-datatable
-        key-field="Id"
-        data={totalNumberInHouseholdResult.data}
-        columns={householdSizeColumns}
-        hide-checkbox-column>
-    </lightning-datatable>
-
-    <lightning-datatable
-        key-field="Id"
-        data={foodNoShowStatusResult.data}
-        columns={foodNoShowStatusColumns}
-        hide-checkbox-column>
-    </lightning-datatable>
-
-    <template if:true={holidayActive}>
-        <lightning-datatable
-            key-field="Id"
-            data={holidayFoodDateResult.data}
-            columns={holidayFoodDateColumns}
-            hide-checkbox-column>
-        </lightning-datatable>
-    </template>
-
-    <template if:true={kidsSummerActive}>
-        <lightning-datatable
-            key-field="Id"
-            data={summerFoodDateResult.data}
-            columns={summerFoodDateColumns}
-            hide-checkbox-column>
-        </lightning-datatable>
-
-        <lightning-datatable
-            key-field="Id"
-            data={numberKidsSummerFoodResult.data}
-            columns={numberKidsSummerFoodColumns}
-            hide-checkbox-column>
-        </lightning-datatable>
-        <br>
-    </template>
-
-    <template if:true={activeContactId}>
-        <template if:false={foodPantryAssistanceCreated}>
-            <div class="slds-align_absolute-center slds-m-vertical_large">
-                <lightning-button
-                    variant="brand"
-                    disabled={isFoodPanelLocked}
-                    class="slds-var-m-left_x-small"
-                    icon-name="action:new"
-                    label="Create Food Pantry Assistance"
-                    title="Create Assistance for Contact"
-                    onclick={handleCreateFoodPantryAssistance}>
-                </lightning-button>
+    <div class="panel-shell">
+        <div class="panel-heading">
+            <div>
+                <div class="eyebrow">SERVICE DETAILS</div>
+                <h2>Food Pantry</h2>
+                <template if:true={activeContactName}>
+                    <div class="contact-caption">{activeContactName}</div>
+                </template>
             </div>
-        </template>
-
-        <template if:true={foodPantryAssistanceCreated}>
-            <div class="slds-text-align_center">
-                <span class="slds-text-heading_large">Food Pantry Assistance Created</span>
-            </div>
-        </template>
-
-        <br><br><br>
-
-        <template if:true={holidayActive}>
-            <template if:false={holidayFoodAssistanceCreated}>
-                <div class="slds-align_absolute-center slds-m-vertical_large">
-                    <lightning-button
-                        variant="brand"
-                        disabled={isFoodPanelLocked}
-                        class="slds-var-m-left_x-small"
-                        icon-name="action:new"
-                        label="Create Holiday Food Assistance"
-                        title="Create Assistance for Contact"
-                        onclick={handleCreateHolidayFoodAssistance}>
-                    </lightning-button>
-                </div>
-            </template>
-
-            <template if:true={holidayFoodAssistanceCreated}>
-                <div class="slds-text-align_center">
-                    <span class="slds-text-heading_large">Holiday Food Assistance Created</span>
-                </div>
-            </template>
-
-            <br><br><br>
-        </template>
-
-        <template if:true={kidsSummerActive}>
-            <template if:false={summerFoodAssistanceCreated}>
-                <div class="slds-align_absolute-center slds-m-vertical_large">
-                    <lightning-button
-                        variant="brand"
-                        disabled={isFoodPanelLocked}
-                        class="slds-var-m-left_x-small"
-                        icon-name="action:new"
-                        label="Create Summer Food Assistance"
-                        title="Create Assistance for Contact"
-                        onclick={handleCreateSummerFoodAssistance}>
-                    </lightning-button>
-                </div>
-            </template>
-
-            <template if:true={summerFoodAssistanceCreated}>
-                <div class="slds-text-align_center">
-                    <span class="slds-text-heading_large">Summer Food Assistance Created</span>
-                </div>
-            </template>
-
-            <br><br><br>
-        </template>
-    </template>
-
-    <div class="slds-align_absolute-center slds-m-vertical_large">
-        <lightning-button
-            variant="brand"
-            class="slds-var-m-left_x-small"
-            icon-name="action:refresh"
-            disabled={isFoodPanelLocked}
-            label="Refresh Contact List"
-            title="Sync the list with Salesforce"
-            onclick={handleRefreshFood}>
-        </lightning-button>
-    </div>
-
-    <br><br><br>
-
-    <template for:each={foodScannedContacts} for:item="contact">
-        <div key={contact.Id}>
             <lightning-button
-                data-id={contact.Contact_ID__c}
-                variant="brand"
-                label={contact.Contact_Name__c}
-                title="View details of this contact"
-                disabled={isFoodPanelLocked}
-                onclick={handleSwitchContactFood}>
+                variant="neutral"
+                icon-name="utility:refresh"
+                label="Refresh"
+                disabled={controlsDisabled}
+                onclick={handleRefreshFood}>
             </lightning-button>
         </div>
-    </template>
 
-    <br><br><br>
+        <div class={foodVisitSummaryClass}>
+            <div class="stat-card">
+                <div class="stat-label">Last Food Pantry Visit</div>
+                <div class="stat-value stat-value-small">
+                    <template if:true={foodPantryLastDate}>
+                        <lightning-formatted-date-time
+                            value={foodPantryLastDate}
+                            year="numeric"
+                            month="short"
+                            day="2-digit"
+                            time-zone="UTC">
+                        </lightning-formatted-date-time>
+                    </template>
+                    <template if:false={foodPantryLastDate}>None</template>
+                </div>
+            </div>
 
-    <div class="slds-align_absolute-center slds-m-vertical_large">
-        <lightning-button
-            variant="brand"
-            class="slds-var-m-left_x-small"
-            icon-name="action:reject"
-            disabled={isFoodPanelLocked}
-            label="Remove Current Contact from List"
-            title="Delete the Scanned Contact"
-            onclick={handleFoodPantryDeleteScan}>
-        </lightning-button>
+            <template if:true={foodWasNoShow}>
+                <div class="stat-card no-show-card">
+                    <div class="stat-label">Last Visit No Show</div>
+                    <div class="no-show-value">
+                        <lightning-input
+                            type="checkbox"
+                            checked={foodWasNoShow}
+                            disabled
+                            variant="label-hidden"
+                            label="Last Visit No Show">
+                        </lightning-input>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <template if:true={foodNotEligible}>
+            <div class="eligibility-warning" role="alert">
+                <lightning-icon
+                    icon-name="utility:warning"
+                    size="small"
+                    variant="error"
+                    alternative-text="Warning">
+                </lightning-icon>
+                <div>
+                    <div class="eligibility-warning-title">Not Eligible to Shop</div>
+                    <div class="eligibility-warning-text">This client is currently not eligible to shop at the Food Pantry.</div>
+                </div>
+            </div>
+        </template>
+
+        <div class="stat-grid">
+            <div class="stat-card">
+                <div class="stat-label">Household Size</div>
+                <div class="stat-value">{householdSize}</div>
+            </div>
+
+            <template if:true={holidayActive}>
+                <div class="stat-card accent-card">
+                    <div class="stat-label">Last Holiday Food</div>
+                    <div class="stat-value stat-value-small">
+                        <template if:true={holidayLastDate}>
+                            <lightning-formatted-date-time
+                                value={holidayLastDate}
+                                year="numeric"
+                                month="short"
+                                day="2-digit"
+                                time-zone="UTC">
+                            </lightning-formatted-date-time>
+                        </template>
+                        <template if:false={holidayLastDate}>None</template>
+                    </div>
+                </div>
+            </template>
+
+        </div>
+
+        <template if:true={kidsSummerActive}>
+            <div class="summer-summary-grid">
+                <div class="stat-card accent-card">
+                    <div class="stat-label">Last Summer Food</div>
+                    <div class="stat-value stat-value-small">
+                        <template if:true={summerLastDate}>
+                            <lightning-formatted-date-time
+                                value={summerLastDate}
+                                year="numeric"
+                                month="short"
+                                day="2-digit"
+                                time-zone="UTC">
+                            </lightning-formatted-date-time>
+                        </template>
+                        <template if:false={summerLastDate}>None</template>
+                    </div>
+                </div>
+
+                <div class="stat-card accent-card">
+                    <div class="stat-label">Kids for Summer Food</div>
+                    <div class="stat-value">{summerKids}</div>
+                </div>
+            </div>
+        </template>
+
+        <template if:true={activeContactId}>
+            <div class="checkout-card">
+                <div class="checkout-heading">
+                    <div>
+                        <div class="eyebrow">CHECKOUT</div>
+                        <h3>Record Today's Assistance</h3>
+                    </div>
+                </div>
+
+                <div class="pounds-input">
+                    <lightning-input
+                        type="number"
+                        name="pounds"
+                        label="Food Pantry Pounds"
+                        value={poundsValue}
+                        disabled={controlsDisabled}
+                        onchange={handlePounds}>
+                    </lightning-input>
+                </div>
+
+                <div class="action-grid">
+                    <template if:false={foodPantryAssistanceCreated}>
+                        <lightning-button
+                            variant="brand"
+                            disabled={controlsDisabled}
+                            icon-name="utility:check"
+                            label="Create Food Pantry Assistance"
+                            onclick={handleCreateFoodPantryAssistance}>
+                        </lightning-button>
+                    </template>
+                    <template if:true={foodPantryAssistanceCreated}>
+                        <div class="success-banner">Food Pantry Assistance Created</div>
+                    </template>
+
+                    <template if:true={holidayActive}>
+                        <template if:false={holidayFoodAssistanceCreated}>
+                            <lightning-button
+                                variant="brand-outline"
+                                disabled={controlsDisabled}
+                                icon-name="utility:check"
+                                label="Create Holiday Food Assistance"
+                                onclick={handleCreateHolidayFoodAssistance}>
+                            </lightning-button>
+                        </template>
+                        <template if:true={holidayFoodAssistanceCreated}>
+                            <div class="success-banner">Holiday Food Assistance Created</div>
+                        </template>
+                    </template>
+
+                    <template if:true={kidsSummerActive}>
+                        <template if:false={summerFoodAssistanceCreated}>
+                            <lightning-button
+                                variant="brand-outline"
+                                disabled={controlsDisabled}
+                                icon-name="utility:check"
+                                label="Create Summer Food Assistance"
+                                onclick={handleCreateSummerFoodAssistance}>
+                            </lightning-button>
+                        </template>
+                        <template if:true={summerFoodAssistanceCreated}>
+                            <div class="success-banner">Summer Food Assistance Created</div>
+                        </template>
+                    </template>
+                </div>
+            </div>
+        </template>
+
+        <div class="queue-card">
+            <div class="queue-heading">
+                <div>
+                    <div class="eyebrow">ACTIVE SHOPPERS</div>
+                    <h3>Scanned Contact List</h3>
+                </div>
+                <span class="queue-count">{foodScannedContactCount}</span>
+            </div>
+
+            <template if:true={hasFoodScannedContacts}>
+                <div class="contact-list">
+                    <template for:each={foodScannedContactsDisplay} for:item="contact">
+                        <button
+                            key={contact.Id}
+                            type="button"
+                            class={contact.className}
+                            data-id={contact.Contact_ID__c}
+                            disabled={contactSwitchDisabled}
+                            onclick={handleSwitchContactFood}>
+                            <span class="contact-label">
+                                <span>{contact.Contact_Name__c}</span>
+                                <template if:true={contact.appointmentEndTime}>
+                                    <span class="contact-end-time">Ends {contact.appointmentEndTime}</span>
+                                </template>
+                            </span>
+                            <span class="contact-arrow">›</span>
+                        </button>
+                    </template>
+                </div>
+            </template>
+
+            <template if:false={hasFoodScannedContacts}>
+                <div class="empty-list">No clients are currently in the Food Pantry scanned list.</div>
+            </template>
+
+            <div class="remove-row">
+                <lightning-button
+                    variant="destructive-text"
+                    icon-name="utility:delete"
+                    disabled={removeContactDisabled}
+                    label="Remove Current Contact"
+                    onclick={handleFoodPantryDeleteScan}>
+                </lightning-button>
+            </div>
+        </div>
+
+        <c-scanner-checkout-counters service-name="Food Pantry"></c-scanner-checkout-counters>
     </div>
-
-    <br><br><br>
 </template>

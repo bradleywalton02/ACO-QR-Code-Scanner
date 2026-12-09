@@ -2,15 +2,9 @@ import { LightningElement, api, wire } from 'lwc';
 import { refreshApex } from '@salesforce/apex';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
-import NUMBER_KIDS_NP_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.of_Children_Receiving_Toys__c';
-import CHILD_NAME_NP_FIELD from '@salesforce/schema/Holiday__c.Child_Name__c';
-import CHILD_AGE_NP_FIELD from '@salesforce/schema/Holiday__c.Child_Age__c';
-import CHILD_GENDER_NP_FIELD from '@salesforce/schema/Holiday__c.Gender__c';
 
-import getNumberKidsForNorthPole from '@salesforce/apex/createAssistance.getNumberKidsForNorthPole';
 import getNorthPoleChildInfo from '@salesforce/apex/createAssistance.getNorthPoleChildInfo';
 
-const NORTH_POLE_RECORD_TYPE_ID = '012390000006CFBAA2';
 
 export default class NorthPolePanel extends LightningElement {
     activeContactId;
@@ -35,28 +29,31 @@ export default class NorthPolePanel extends LightningElement {
         this.activeContactName = value;
     }
 
-    numberKidsNorthPoleColumns = [
-        { label: '# Kids For North Pole', fieldName: NUMBER_KIDS_NP_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
-
-    northPoleChildInfoColumns = [
-        { label: 'Name of Child', fieldName: CHILD_NAME_NP_FIELD.fieldApiName, type: 'text', resizable: false },
-        { label: 'Age', fieldName: CHILD_AGE_NP_FIELD.fieldApiName, type: 'text', resizable: false },
-        { label: 'Gender', fieldName: CHILD_GENDER_NP_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
-
-    @wire(getNumberKidsForNorthPole, { contactId: '$activeContactId', recordTypeId: NORTH_POLE_RECORD_TYPE_ID })
-    numberKidsNorthPoleResult;
-
     @wire(getNorthPoleChildInfo, { contactId: '$activeContactId', campaignName: '$campaignName' })
     northPoleChildInfoResult;
+
+    get northPoleChildren() {
+        return [...(this.northPoleChildInfoResult?.data || [])].sort((a, b) =>
+            (a.Child_Name__c || '').localeCompare(b.Child_Name__c || '', undefined, { sensitivity: 'base' })
+        );
+    }
+
+    get hasNorthPoleChildren() {
+        return this.northPoleChildren.length > 0;
+    }
+
+    get northPoleChildCount() {
+        return this.northPoleChildren.length;
+    }
 
     @api
     async refreshNorthPoleData() {
         const refreshes = [];
 
-        if (this.numberKidsNorthPoleResult) refreshes.push(refreshApex(this.numberKidsNorthPoleResult));
         if (this.northPoleChildInfoResult) refreshes.push(refreshApex(this.northPoleChildInfoResult));
+
+        const counter = this.template.querySelector('c-scanner-checkout-counters');
+        if (counter) refreshes.push(counter.refreshCounts());
 
         try {
             await Promise.all(refreshes);

@@ -1,20 +1,62 @@
 <template>
-    <lightning-datatable
-        key-field="Id"
-        data={numberKidsNorthPoleResult.data}
-        columns={numberKidsNorthPoleColumns}>
-    </lightning-datatable>
-
-    <lightning-datatable
-        key-field="Id"
-        data={northPoleChildInfoResult.data}
-        columns={northPoleChildInfoColumns}>
-    </lightning-datatable>
-
-    <template if:true={checkedIn}>
-        <div class="slds-text-align_center">
-            <span class="slds-text-heading_large">North Pole Checked In</span>
+    <div class="panel-shell">
+        <div class="panel-heading">
+            <div>
+                <div class="eyebrow">EVENT DETAILS</div>
+                <h2>North Pole</h2>
+                <template if:true={activeContactName}>
+                    <div class="contact-caption">{activeContactName}</div>
+                </template>
+            </div>
         </div>
-        <br><br><br>
-    </template>
+
+        <div class="children-card">
+            <div class="section-heading">
+                <div>
+                    <div class="eyebrow">REGISTERED CHILDREN</div>
+                    <h3>North Pole list</h3>
+                </div>
+                <span class="count-pill">{northPoleChildCount}</span>
+            </div>
+
+            <template if:true={hasNorthPoleChildren}>
+                <div class="children-grid">
+                    <template for:each={northPoleChildren} for:item="child">
+                        <div key={child.Id} class="child-card">
+                            <div class="child-name-row">
+                                <div class="child-name">{child.Child_Name__c}</div>
+                                <template if:true={checkedIn}>
+                                    <span class="checked-in-pill">
+                                        <lightning-icon icon-name="utility:success" size="xx-small" alternative-text="Checked in"></lightning-icon>
+                                        Checked In
+                                    </span>
+                                </template>
+                            </div>
+                            <div class="child-meta">
+                                <span>Age</span>
+                                <strong>{child.Child_Age__c}</strong>
+                            </div>
+                            <div class="child-meta">
+                                <span>Gender</span>
+                                <strong>{child.Gender__c}</strong>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <template if:false={hasNorthPoleChildren}>
+                <div class="empty-list">No registered children found for this campaign.</div>
+            </template>
+        </div>
+
+        <template if:true={checkedIn}>
+            <div class="success-banner">
+                <lightning-icon icon-name="utility:success" size="small" alternative-text="Checked in"></lightning-icon>
+                <span>North Pole Checked In</span>
+            </div>
+        </template>
+
+        <c-scanner-checkout-counters service-name="North Pole"></c-scanner-checkout-counters>
+    </div>
 </template>

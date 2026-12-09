@@ -1,0 +1,14 @@
+:host { display: block; --panel-border: #d8e1eb; --panel-muted: #5f6b7a; --panel-text: #172b4d; }
+.panel-shell { color: var(--panel-text); }
+.panel-heading h2 { margin: 0.1rem 0 0; font-size: 1.45rem; font-weight: 800; letter-spacing: -0.01em; }
+.eyebrow { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; color: var(--panel-muted); }
+.form-card { display: grid; grid-template-columns: minmax(220px, 0.8fr) minmax(260px, 1.2fr); gap: 0.8rem; margin-top: 1rem; padding: 1rem; border: 1px solid var(--panel-border); border-radius: 0.8rem; background: #f6f9fc; }
+.success-banner { display: flex; align-items: center; justify-content: center; gap: 0.55rem; margin-top: 1rem; padding: 0.8rem; border-radius: 0.7rem; background: #e6f5ea; color: #1f6b38; font-weight: 850; }
+
+@media (min-width: 700px) {
+    :host { font-size: 1.04rem; }
+    .panel-heading h2 { font-size: 1.55rem; }
+    .eyebrow { font-size: 0.76rem; }
+}
+
+@media (max-width: 650px) { .form-card { grid-template-columns: 1fr; } }

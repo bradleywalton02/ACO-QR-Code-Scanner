@@ -2,18 +2,13 @@ import { LightningElement, api, wire } from 'lwc';
 import { refreshApex } from '@salesforce/apex';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
-import ASSISTANCE_DATE_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.Date_of_Assistance__c';
-import NUMBER_KIDS_FIELD from '@salesforce/schema/Case.Children_in_Your_Home_0_17__c';
-import NUMBER_HOUSEHOLD_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.Total_Number_in_Household__c';
-import FOOD_ELIGIBLE_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.Eligible_for_Food_Pantry_Shopping__c';
-import NO_SHOW_FIELD from '@salesforce/schema/c4g_Client_Assistance__c.No_Show_Formula_for_Scanner__c';
 
 import createFoodAssistance from '@salesforce/apex/createAssistance.createFoodAssistance';
 import getLastAssistanceDate from '@salesforce/apex/createAssistance.getLastAssistanceDate';
 import getTotalNumberInHousehold from '@salesforce/apex/createAssistance.getTotalNumberInHousehold';
 import getNumberKidsForSummerFood from '@salesforce/apex/createAssistance.getNumberKidsForSummerFood';
-import getNoShowStatus from '@salesforce/apex/createAssistance.getNoShowStatus';
 import getScannedContacts from '@salesforce/apex/createAssistance.getScannedContacts';
+import getScannedContactAppointmentEndTimes from '@salesforce/apex/createAssistance.getScannedContactAppointmentEndTimes';
 import deleteScannedContact from '@salesforce/apex/createAssistance.deleteScannedContact';
 
 const FOOD_PANTRY_RECORD_TYPE_ID = '01239000000EG3lAAG';
@@ -27,6 +22,7 @@ export default class FoodPantryPanel extends LightningElement {
 
     @api holidayActive = false;
     @api kidsSummerActive = false;
+    @api appointmentBlocked = false;
 
     @api
     get contactId() {
@@ -50,80 +46,115 @@ export default class FoodPantryPanel extends LightningElement {
     holidayFoodAssistanceCreated = false;
     summerFoodAssistanceCreated = false;
     isFoodPanelLocked = false;
+    suppressEligibilityWarning = false;
 
     foodPantryDateData = [];
 
-    foodPantryDateColumns = [
-        { label: 'Last Date of Food Pantry Assistance', fieldName: ASSISTANCE_DATE_FIELD.fieldApiName, type: 'text', resizable: false },
-        {
-            label: 'Eligible',
-            fieldName: FOOD_ELIGIBLE_FIELD.fieldApiName,
-            type: 'text',
-            resizable: false,
-            cellAttributes: { class: { fieldName: 'eligibleClass' } }
-        }
-    ];
     @wire(getLastAssistanceDate, { contactId: '$activeContactId', recordTypeId: FOOD_PANTRY_RECORD_TYPE_ID })
     wiredFoodPantryDate(result) {
         this.foodPantryDateResult = result;
 
         if (result.data) {
-            this.foodPantryDateData = result.data.map(row => ({
-                ...row,
-                eligibleClass: this.getEligibilityClass(row[FOOD_ELIGIBLE_FIELD.fieldApiName])
-            }));
+            this.foodPantryDateData = result.data;
         } else if (result.error && this.activeContactId) {
             this.showToast('Food Pantry Visit Error', this.reduceError(result.error), 'error');
         }
     }
 
-    householdSizeColumns = [
-        { label: 'Total # in Household', fieldName: NUMBER_HOUSEHOLD_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
     @wire(getTotalNumberInHousehold, { contactId: '$activeContactId' })
     totalNumberInHouseholdResult;
 
-    foodNoShowStatusColumns = [
-        { label: 'No Show for Last Visit?', fieldName: NO_SHOW_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
-    @wire(getNoShowStatus, { contactId: '$activeContactId', recordTypeId: FOOD_PANTRY_RECORD_TYPE_ID })
-    foodNoShowStatusResult;
-
-    holidayFoodDateColumns = [
-        { label: 'Last Date of Holiday Food Assistance', fieldName: ASSISTANCE_DATE_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
     @wire(getLastAssistanceDate, { contactId: '$activeContactId', recordTypeId: HOLIDAY_FOOD_RECORD_TYPE_ID })
     holidayFoodDateResult;
 
-    summerFoodDateColumns = [
-        { label: 'Last Date of Summer Food Assistance', fieldName: ASSISTANCE_DATE_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
     @wire(getLastAssistanceDate, { contactId: '$activeContactId', recordTypeId: SUMMER_FOOD_RECORD_TYPE_ID })
     summerFoodDateResult;
 
-    numberKidsSummerFoodColumns = [
-        { label: '# Kids for Summer Food', fieldName: NUMBER_KIDS_FIELD.fieldApiName, type: 'text', resizable: false }
-    ];
     @wire(getNumberKidsForSummerFood, { contactId: '$activeContactId' })
     numberKidsSummerFoodResult;
 
     @wire(getScannedContacts, { eventType: FOOD_PANTRY_EVENT_TYPE })
     wiredScannedContactsFoodResult;
 
+    @wire(getScannedContactAppointmentEndTimes, { eventType: FOOD_PANTRY_EVENT_TYPE })
+    wiredFoodAppointmentEndTimesResult;
+
+    get foodAppointmentEndTimes() {
+        return this.wiredFoodAppointmentEndTimesResult?.data || {};
+    }
+
     get foodScannedContacts() {
         return this.wiredScannedContactsFoodResult?.data || [];
     }
 
-    getEligibilityClass(value) {
-        if (value === 'No') {
-            return 'slds-text-color_error slds-text-title_bold';
-        }
+    get foodPantryVisit() {
+        return this.foodPantryDateData?.[0] || null;
+    }
 
-        if (value === 'Yes') {
-            return 'slds-text-color_success slds-text-title_bold';
-        }
+    get foodPantryLastDate() {
+        return this.foodPantryVisit?.Date_of_Assistance__c || null;
+    }
 
-        return '';
+    get foodNotEligible() {
+        return !this.suppressEligibilityWarning
+            && this.foodPantryVisit?.Eligible_for_Food_Pantry_Shopping__c === 'No';
+    }
+
+    get foodWasNoShow() {
+        return Boolean(this.foodPantryVisit?.No_Show__c);
+    }
+
+    get foodVisitSummaryClass() {
+        return this.foodWasNoShow
+            ? 'visit-summary-grid'
+            : 'visit-summary-grid visit-summary-grid-single';
+    }
+
+    get householdSize() {
+        return this.totalNumberInHouseholdResult?.data?.[0]?.Total_Number_in_Household__c ?? '—';
+    }
+
+    get holidayLastDate() {
+        return this.holidayFoodDateResult?.data?.[0]?.Date_of_Assistance__c || null;
+    }
+
+    get summerLastDate() {
+        return this.summerFoodDateResult?.data?.[0]?.Date_of_Assistance__c || null;
+    }
+
+    get summerKids() {
+        return this.numberKidsSummerFoodResult?.data?.[0]?.Children_in_Your_Home_0_17__c ?? '—';
+    }
+
+    get hasFoodScannedContacts() {
+        return this.foodScannedContacts.length > 0;
+    }
+
+    get foodScannedContactCount() {
+        return this.foodScannedContacts.length;
+    }
+
+    get foodScannedContactsDisplay() {
+        return this.foodScannedContacts.map(contact => ({
+            ...contact,
+            appointmentEndTime: this.foodAppointmentEndTimes?.[contact.Contact_ID__c] || null,
+            className: contact.Contact_ID__c === this.activeContactId
+                ? 'contact-button contact-button-active'
+                : 'contact-button'
+        }));
+    }
+
+
+    get controlsDisabled() {
+        return this.isFoodPanelLocked || this.appointmentBlocked;
+    }
+
+    get contactSwitchDisabled() {
+        return this.isFoodPanelLocked;
+    }
+
+    get removeContactDisabled() {
+        return this.controlsDisabled || !this.activeContactId;
     }
 
     resetStateForContact() {
@@ -132,10 +163,11 @@ export default class FoodPantryPanel extends LightningElement {
         this.holidayFoodAssistanceCreated = false;
         this.summerFoodAssistanceCreated = false;
         this.isFoodPanelLocked = false;
+        this.suppressEligibilityWarning = false;
     }
 
     handlePounds(event) {
-        if (this.isFoodPanelLocked) {
+        if (this.controlsDisabled) {
             return;
         }
 
@@ -163,6 +195,11 @@ export default class FoodPantryPanel extends LightningElement {
                 typeOfAssistance: 'Food Pantry',
                 pounds: checkoutPounds
             });
+
+            // The new Assistance can immediately evaluate as ineligible for the
+            // next visit. Do not show that post-checkout state as a warning for
+            // the visit staff just successfully completed.
+            this.suppressEligibilityWarning = true;
 
             await this.deleteScannedContactForContact(checkoutContactId, false);
             await this.refreshFoodData();
@@ -225,7 +262,7 @@ export default class FoodPantryPanel extends LightningElement {
     }
 
     async handleRefreshFood() {
-        if (this.isFoodPanelLocked) {
+        if (this.controlsDisabled) {
             return;
         }
 
@@ -242,9 +279,14 @@ export default class FoodPantryPanel extends LightningElement {
     @api
     async refreshScannedContactList() {
         try {
+            const refreshes = [];
             if (this.wiredScannedContactsFoodResult) {
-                await refreshApex(this.wiredScannedContactsFoodResult);
+                refreshes.push(refreshApex(this.wiredScannedContactsFoodResult));
             }
+            if (this.wiredFoodAppointmentEndTimesResult) {
+                refreshes.push(refreshApex(this.wiredFoodAppointmentEndTimesResult));
+            }
+            await Promise.all(refreshes);
         } catch (error) {
             console.error('Error refreshing Food Pantry scanned contact list:', error);
         }
@@ -260,12 +302,16 @@ export default class FoodPantryPanel extends LightningElement {
         if (this.summerFoodDateResult) refreshes.push(refreshApex(this.summerFoodDateResult));
         if (this.numberKidsSummerFoodResult) refreshes.push(refreshApex(this.numberKidsSummerFoodResult));
         if (this.wiredScannedContactsFoodResult) refreshes.push(refreshApex(this.wiredScannedContactsFoodResult));
+        if (this.wiredFoodAppointmentEndTimesResult) refreshes.push(refreshApex(this.wiredFoodAppointmentEndTimesResult));
+
+        const counter = this.template.querySelector('c-scanner-checkout-counters');
+        if (counter) refreshes.push(counter.refreshCounts());
 
         await Promise.all(refreshes);
     }
 
     async handleSwitchContactFood(event) {
-        if (this.isFoodPanelLocked) {
+        if (this.contactSwitchDisabled) {
             return;
         }
 
@@ -289,7 +335,7 @@ export default class FoodPantryPanel extends LightningElement {
     }
 
     async handleFoodPantryDeleteScan() {
-        if (this.isFoodPanelLocked) {
+        if (this.controlsDisabled) {
             return;
         }
 

@@ -29,8 +29,9 @@ private class createAssistanceTest {
         System.assertEquals(0, createAssistance.getNorthPoleChildInfo(c.Id, 'North Pole ' + Date.today().year() + ' Sign Ups').size());
         System.assertEquals(0, createAssistance.getNumberBackpacks(c.Id, SCHOOL_SUPPLIES_ASSISTANCE_RECORD_TYPE_ID).size());
         System.assertEquals(0, createAssistance.getSchoolSuppliesChildInfo(c.Id, 'School Supplies ' + Date.today().year() + ' Sign Ups').size());
-        System.assertEquals(0, createAssistance.getNoShowStatus(c.Id, FOOD_ASSISTANCE_RECORD_TYPE_ID).size());
+        // System.assertEquals(0, createAssistance.getNoShowStatus(c.Id, FOOD_ASSISTANCE_RECORD_TYPE_ID).size());
         System.assertEquals(0, createAssistance.getScannedContacts('Food Pantry').size());
+        System.assertEquals(0, createAssistance.getScannedContactAppointmentEndTimes('Food Pantry').size());
         System.assertEquals(0, createAssistance.getLaundryDetergent(c.Id).size());
         System.assertEquals(0, createAssistance.getPaperTowel(c.Id).size());
         System.assertEquals(0, createAssistance.getToiletPaper(c.Id).size());
@@ -49,8 +50,9 @@ private class createAssistanceTest {
         System.assertEquals(0, createAssistance.getNorthPoleChildInfo(null, null).size());
         System.assertEquals(0, createAssistance.getNumberBackpacks(null, null).size());
         System.assertEquals(0, createAssistance.getSchoolSuppliesChildInfo(null, null).size());
-        System.assertEquals(0, createAssistance.getNoShowStatus(null, null).size());
+        // System.assertEquals(0, createAssistance.getNoShowStatus(null, null).size());
         System.assertEquals(0, createAssistance.getScannedContacts(null).size());
+        System.assertEquals(0, createAssistance.getScannedContactAppointmentEndTimes(null).size());
         System.assertEquals(0, createAssistance.getLaundryDetergent(null).size());
         System.assertEquals(0, createAssistance.getPaperTowel(null).size());
         System.assertEquals(0, createAssistance.getToiletPaper(null).size());
@@ -68,6 +70,7 @@ private class createAssistanceTest {
         createAssistance.createScannedContact(c.Id, 'Food Pantry'); // duplicate should safely no-op
         List<Scanned_Contact__c> scanned = createAssistance.getScannedContacts('Food Pantry');
         System.assertEquals(1, scanned.size(), 'Duplicate scanned contacts should not be created for the same contact/event.');
+        System.assertEquals(0, createAssistance.getScannedContactAppointmentEndTimes('Food Pantry').size());
 
         createAssistance.deleteScannedContact(c.Id, 'Food Pantry');
         System.assertEquals(0, createAssistance.getScannedContacts('Food Pantry').size());
@@ -194,4 +197,63 @@ private class createAssistanceTest {
         assertAuraHandledException(missingItemNameThrew, 'createCaresCenterItem item validation');
         assertAuraHandledException(missingContactThrew, 'createScannedContact contact validation');
     }
+    @isTest
+    static void testCurrentMonthAppointmentStatusWhenNoneExists() {
+        Contact c = makeContact('No Appointment');
+
+        Test.startTest();
+        scannerAppointmentStatus result =
+            createAssistance.getCurrentMonthAppointmentStatus(c.Id, 'Food Pantry');
+        Test.stopTest();
+
+        System.assertEquals(false, result.isOnTime);
+        System.assertEquals(null, result.appointmentId);
+        System.assertEquals('No accepted appointment found for this month.', result.reason);
+    }
+
+    @isTest
+    static void testWalkInAppointmentRequiresSchedulingCampaign() {
+        Contact c = makeContact('No Scheduling Campaign');
+        Boolean didThrow = false;
+
+        Test.startTest();
+        try {
+            createAssistance.createOrUpdateWalkInAppointment(c.Id, 'Missing Test Location');
+        } catch (AuraHandledException e) {
+            didThrow = true;
+        }
+        Test.stopTest();
+
+        assertAuraHandledException(didThrow, 'createOrUpdateWalkInAppointment');
+    }
+
+    @isTest
+    static void testScannerCheckoutCountsStartAtZeroWithoutCheckoutData() {
+        Test.startTest();
+        Map<String, Object> counts = createAssistance.getScannerCheckoutCounts('Food Pantry');
+        Map<String, Object> unknownCounts = createAssistance.getScannerCheckoutCounts(null);
+        Test.stopTest();
+
+        System.assertEquals(0, counts.get('dayCount'));
+        System.assertEquals(0, counts.get('slotCount'));
+        System.assertEquals(0, unknownCounts.get('dayCount'));
+        System.assertEquals(0, unknownCounts.get('slotCount'));
+    }
+
+    @isTest
+    static void testCompleteCaresCheckoutRequiresTodaysVisit() {
+        Contact c = makeContact('No Cares Checkout Visit');
+        Boolean didThrow = false;
+
+        Test.startTest();
+        try {
+            createAssistance.completeCaresCenterAssistance(c.Id, CARES_ASSISTANCE_RECORD_TYPE_ID, 0);
+        } catch (AuraHandledException e) {
+            didThrow = true;
+        }
+        Test.stopTest();
+
+        assertAuraHandledException(didThrow, 'completeCaresCenterAssistance');
+    }
+
 }

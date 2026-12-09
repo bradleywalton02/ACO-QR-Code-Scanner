@@ -1,6 +1,15 @@
 declare module "@salesforce/apex/createAssistance.scannerPing" {
   export default function scannerPing(): Promise<any>;
 }
+declare module "@salesforce/apex/createAssistance.getCurrentMonthAppointmentStatus" {
+  export default function getCurrentMonthAppointmentStatus(param: {contactId: any, location: any}): Promise<any>;
+}
+declare module "@salesforce/apex/createAssistance.createOrUpdateWalkInAppointment" {
+  export default function createOrUpdateWalkInAppointment(param: {contactId: any, location: any}): Promise<any>;
+}
+declare module "@salesforce/apex/createAssistance.getScannerCheckoutCounts" {
+  export default function getScannerCheckoutCounts(param: {serviceName: any}): Promise<any>;
+}
 declare module "@salesforce/apex/createAssistance.getLastAssistanceDate" {
   export default function getLastAssistanceDate(param: {contactId: any, recordTypeId: any}): Promise<any>;
 }
@@ -28,6 +37,9 @@ declare module "@salesforce/apex/createAssistance.getNoShowStatus" {
 declare module "@salesforce/apex/createAssistance.getScannedContacts" {
   export default function getScannedContacts(param: {eventType: any}): Promise<any>;
 }
+declare module "@salesforce/apex/createAssistance.getScannedContactAppointmentEndTimes" {
+  export default function getScannedContactAppointmentEndTimes(param: {eventType: any}): Promise<any>;
+}
 declare module "@salesforce/apex/createAssistance.getLaundryDetergent" {
   export default function getLaundryDetergent(param: {contactId: any}): Promise<any>;
 }
@@ -54,6 +66,9 @@ declare module "@salesforce/apex/createAssistance.createFoodAssistance" {
 }
 declare module "@salesforce/apex/createAssistance.createCaresCenterAssistance" {
   export default function createCaresCenterAssistance(param: {contactId: any, recordTypeId: any, amountSpent: any}): Promise<any>;
+}
+declare module "@salesforce/apex/createAssistance.completeCaresCenterAssistance" {
+  export default function completeCaresCenterAssistance(param: {contactId: any, recordTypeId: any, amountSpent: any}): Promise<any>;
 }
 declare module "@salesforce/apex/createAssistance.createCaresCenterItem" {
   export default function createCaresCenterItem(param: {contactId: any, itemName: any}): Promise<any>;

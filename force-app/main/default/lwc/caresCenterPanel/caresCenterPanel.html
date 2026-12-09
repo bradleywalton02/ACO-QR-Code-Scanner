@@ -1,174 +1,240 @@
 <template>
-    <lightning-datatable
-        key-field="Id"
-        data={caresCenterData}
-        columns={caresCenterDateColumns}
-        hide-checkbox-column>
-    </lightning-datatable>
-    <br>
-
-    <lightning-datatable
-        key-field="Id"
-        data={caresNoShowStatusResult.data}
-        columns={caresNoShowStatusColumns}
-        hide-checkbox-column>
-    </lightning-datatable>
-    <br>
-
-    <lightning-datatable
-        key-field="Id"
-        data={totalNumberInHouseholdResult.data}
-        columns={householdSizeColumns}
-        hide-checkbox-column>
-    </lightning-datatable>
-    <br>
-
-    <lightning-datatable
-        key-field="Id"
-        data={numberKidsResult.data}
-        columns={numberKidsColumns}
-        hide-checkbox-column>
-    </lightning-datatable>
-    <br>
-
-    <lightning-datatable
-        key-field="Id"
-        data={laundryDetergentData}
-        columns={laundryDetergentColumns}
-        data-item="Laundry Detergent"
-        onrowselection={handleRowSelection}>
-    </lightning-datatable>
-    <br>
-
-    <lightning-datatable
-        key-field="Id"
-        data={paperTowelData}
-        columns={paperTowelColumns}
-        data-item="Paper Towel"
-        onrowselection={handleRowSelection}>
-    </lightning-datatable>
-    <br>
-
-    <lightning-datatable
-        key-field="Id"
-        data={toiletPaperData}
-        columns={toiletPaperColumns}
-        data-item="Toilet Paper"
-        onrowselection={handleRowSelection}>
-    </lightning-datatable>
-    <br>
-
-    <lightning-datatable
-        key-field="Id"
-        data={caresCardBalanceResult.data}
-        columns={caresCardBalanceColumns}
-        hide-checkbox-column>
-    </lightning-datatable>
-    <br>
-
-    <div class="slds-text-align_center">
-        <span class="slds-text-heading_small">Total Cost: ${formattedTotalAmount}</span>
-    </div>
-    <br>
-
-    <lightning-input
-        type="number"
-        step="any"
-        label="Add to Total"
-        onkeyup={handleKeyUpAdd}
-        onblur={handleAddToTotal}
-        data-id="priceInputAdd"
-        disabled={isCaresPanelLocked}>
-    </lightning-input>
-    <br>
-
-    <lightning-input
-        type="number"
-        step="any"
-        label="Subtract from Total"
-        onkeyup={handleKeyUpSubtract}
-        onblur={handleSubtractFromTotal}
-        data-id="priceInputSubtract"
-        disabled={isCaresPanelLocked}>
-    </lightning-input>
-    <br>
-
-    <template if:false={caresCenterCheckedOut}>
-        <div class="slds-align_absolute-center slds-m-vertical_large">
+    <div class="panel-shell">
+        <div class="panel-heading">
+            <div>
+                <div class="eyebrow">SERVICE DETAILS</div>
+                <h2>Cares Center</h2>
+                <template if:true={activeContactName}>
+                    <div class="contact-caption">{activeContactName}</div>
+                </template>
+            </div>
             <lightning-button
-                variant="brand"
-                disabled={isCompleteTransactionButtonDisabled}
-                class="slds-var-m-left_x-small"
-                icon-name="action:new"
-                label="Complete Transaction"
-                title="Create Cares Center Item for Assistance"
-                onclick={handleCaresCenterCheckOut}>
+                variant="neutral"
+                icon-name="utility:refresh"
+                label="Refresh"
+                disabled={controlsDisabled}
+                onclick={handleRefreshCares}>
             </lightning-button>
         </div>
-    </template>
 
-    <template if:true={caresCenterCheckedOut}>
-        <div class="slds-text-align_center">
-            <span class="slds-text-heading_large">Transaction Completed</span>
+        <div class={caresVisitSummaryClass}>
+            <div class="stat-card">
+                <div class="stat-label">Last Cares Center Visit</div>
+                <div class="stat-value stat-value-small">
+                    <template if:true={caresLastVisitDate}>
+                        <lightning-formatted-date-time
+                            value={caresLastVisitDate}
+                            year="numeric"
+                            month="short"
+                            day="2-digit"
+                            time-zone="UTC">
+                        </lightning-formatted-date-time>
+                    </template>
+                    <template if:false={caresLastVisitDate}>None</template>
+                </div>
+            </div>
+
+            <template if:true={caresWasNoShow}>
+                <div class="stat-card no-show-card">
+                    <div class="stat-label">Last Visit No Show</div>
+                    <div class="no-show-value">
+                        <lightning-input
+                            type="checkbox"
+                            checked={caresWasNoShow}
+                            disabled
+                            variant="label-hidden"
+                            label="Last Visit No Show">
+                        </lightning-input>
+                    </div>
+                </div>
+            </template>
         </div>
-    </template>
 
-    <br><br><br>
+        <template if:true={caresNotEligible}>
+            <div class="eligibility-warning" role="alert">
+                <lightning-icon
+                    icon-name="utility:warning"
+                    size="small"
+                    variant="error"
+                    alternative-text="Warning">
+                </lightning-icon>
+                <div>
+                    <div class="eligibility-warning-title">Not Eligible to Shop</div>
+                    <div class="eligibility-warning-text">This client is currently not eligible to shop at the Cares Center.</div>
+                </div>
+            </div>
+        </template>
 
-    <div class="slds-align_absolute-center slds-m-vertical_large">
-        <lightning-button
-            variant="brand"
-            class="slds-var-m-left_x-small"
-            icon-name="action:refresh"
-            disabled={isCaresPanelLocked}
-            label="Reset Total Cost"
-            title="Set Total Amount to $0"
-            onclick={handleResetTotalAmount}>
-        </lightning-button>
-    </div>
+        <div class="household-summary-grid">
+            <div class="stat-card">
+                <div class="stat-label">Household Size</div>
+                <div class="stat-value">{householdSize}</div>
+            </div>
 
-    <br><br><br>
+            <div class="stat-card">
+                <div class="stat-label">Children</div>
+                <div class="stat-value">{numberKids}</div>
+            </div>
 
-    <div class="slds-align_absolute-center slds-m-vertical_large">
-        <lightning-button
-            variant="brand"
-            class="slds-var-m-left_x-small"
-            icon-name="action:refresh"
-            disabled={isCaresPanelLocked}
-            label="Refresh Contact List"
-            title="Sync the list with Salesforce"
-            onclick={handleRefreshCares}>
-        </lightning-button>
-    </div>
-
-    <br><br><br>
-
-    <template for:each={caresScannedContacts} for:item="contact">
-        <div key={contact.Id}>
-            <lightning-button
-                data-id={contact.Contact_ID__c}
-                variant="brand"
-                label={contact.Contact_Name__c}
-                title="View details of this contact"
-                disabled={isCaresPanelLocked}
-                onclick={handleSwitchContactCares}>
-            </lightning-button>
         </div>
-    </template>
 
-    <br><br><br>
+        <div class="items-card">
+            <div class="section-heading">
+                <div>
+                    <div class="eyebrow">HOUSEHOLD ITEMS</div>
+                    <h3>Select Items Received Today</h3>
+                </div>
+            </div>
 
-    <div class="slds-align_absolute-center slds-m-vertical_large">
-        <lightning-button
-            variant="brand"
-            class="slds-var-m-left_x-small"
-            icon-name="action:reject"
-            disabled={isCaresPanelLocked}
-            label="Remove Current Contact from List"
-            title="Delete the Scanned Contact"
-            onclick={handleCaresCenterDeleteScan}>
-        </lightning-button>
+            <div class="item-grid">
+                <template for:each={careItems} for:item="item">
+                    <label key={item.name} class={item.cardClass}>
+                        <div class="item-topline">
+                            <div class="item-name">{item.name}</div>
+                            <input
+                                type="checkbox"
+                                class="item-checkbox"
+                                data-item={item.name}
+                                checked={item.checked}
+                                disabled={controlsDisabled}
+                                onchange={handleItemToggle} />
+                        </div>
+                        <div class="item-meta">
+                            <span>Last received:</span>
+                            <strong>
+                                <template if:true={item.lastDate}>
+                                    <lightning-formatted-date-time
+                                        value={item.lastDate}
+                                        year="numeric"
+                                        month="short"
+                                        day="2-digit"
+                                        time-zone="UTC">
+                                    </lightning-formatted-date-time>
+                                </template>
+                                <template if:false={item.lastDate}>Never</template>
+                            </strong>
+                        </div>
+                        <div class="item-meta">
+                            <span>Eligible:</span>
+                            <strong class={item.eligibilityClass}>{item.eligibility}</strong>
+                        </div>
+                    </label>
+                </template>
+            </div>
+        </div>
+
+        <div class="balance-summary">
+            <div class="stat-card balance-card">
+                <div class="stat-label">Cares Account Balance</div>
+                <div class="stat-value">
+                    <lightning-formatted-number
+                        value={caresCardBalance}
+                        format-style="currency"
+                        currency-code="USD"
+                        maximum-fraction-digits="2">
+                    </lightning-formatted-number>
+                </div>
+            </div>
+        </div>
+
+        <div class="transaction-card">
+            <div class="total-panel">
+                <div class="eyebrow">TRANSACTION TOTAL</div>
+                <div class="total-amount">${formattedTotalAmount}</div>
+                <lightning-button
+                    variant="base"
+                    icon-name="utility:refresh"
+                    label="Reset total"
+                    disabled={controlsDisabled}
+                    onclick={handleResetTotalAmount}>
+                </lightning-button>
+            </div>
+
+            <div class="adjustment-grid">
+                <lightning-input
+                    type="number"
+                    step="any"
+                    label="Add to Total"
+                    onkeyup={handleKeyUpAdd}
+                    onblur={handleAddToTotal}
+                    data-id="priceInputAdd"
+                    disabled={controlsDisabled}>
+                </lightning-input>
+
+                <lightning-input
+                    type="number"
+                    step="any"
+                    label="Subtract from Total"
+                    onkeyup={handleKeyUpSubtract}
+                    onblur={handleSubtractFromTotal}
+                    data-id="priceInputSubtract"
+                    disabled={controlsDisabled}>
+                </lightning-input>
+            </div>
+
+            <div class="complete-row">
+                <template if:false={caresCenterCheckedOut}>
+                    <lightning-button
+                        variant="brand"
+                        disabled={completeTransactionDisabled}
+                        icon-name="utility:check"
+                        label="Complete Transaction"
+                        onclick={handleCaresCenterCheckOut}>
+                    </lightning-button>
+                </template>
+
+                <template if:true={caresCenterCheckedOut}>
+                    <div class="success-banner">Transaction Completed</div>
+                </template>
+            </div>
+        </div>
+
+        <div class="queue-card">
+            <div class="queue-heading">
+                <div>
+                    <div class="eyebrow">ACTIVE SHOPPERS</div>
+                    <h3>Scanned Contact List</h3>
+                </div>
+                <span class="queue-count">{caresScannedContactCount}</span>
+            </div>
+
+            <template if:true={hasCaresScannedContacts}>
+                <div class="contact-list">
+                    <template for:each={caresScannedContactsDisplay} for:item="contact">
+                        <button
+                            key={contact.Id}
+                            type="button"
+                            class={contact.className}
+                            data-id={contact.Contact_ID__c}
+                            disabled={contactSwitchDisabled}
+                            onclick={handleSwitchContactCares}>
+                            <span class="contact-label">
+                                <span>{contact.Contact_Name__c}</span>
+                                <template if:true={contact.appointmentEndTime}>
+                                    <span class="contact-end-time">Ends {contact.appointmentEndTime}</span>
+                                </template>
+                            </span>
+                            <span class="contact-arrow">›</span>
+                        </button>
+                    </template>
+                </div>
+            </template>
+
+            <template if:false={hasCaresScannedContacts}>
+                <div class="empty-list">No clients are currently in the Cares Center scanned list.</div>
+            </template>
+
+            <div class="remove-row">
+                <lightning-button
+                    variant="destructive-text"
+                    icon-name="utility:delete"
+                    disabled={removeContactDisabled}
+                    label="Remove Current Contact"
+                    onclick={handleCaresCenterDeleteScan}>
+                </lightning-button>
+            </div>
+        </div>
+
+        <c-scanner-checkout-counters service-name="Cares Center"></c-scanner-checkout-counters>
     </div>
-
-    <br><br><br>
 </template>

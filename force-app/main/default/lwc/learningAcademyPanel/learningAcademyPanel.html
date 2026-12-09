@@ -1,33 +1,38 @@
 <template>
-    <div class="slds-p-around_medium lgc-bg">
-        <lightning-button-menu alternative-text="Show menu" variant="border-filled" onselect={handleSeminarChange}>
-            <lightning-menu-item value="Education Workshop" label="Education Workshop"></lightning-menu-item>
-            <lightning-menu-item value="Employment Workshop" label="Employment Workshop"></lightning-menu-item>
-            <lightning-menu-item value="Financial Workshop" label="Financial Workshop"></lightning-menu-item>
-            <lightning-menu-item value="Wellness Workshop" label="Wellness Workshop"></lightning-menu-item>
-            <lightning-menu-item value="Youth Summer Series" label="Youth Summer Series"></lightning-menu-item>
-        </lightning-button-menu>
-
-        <span style="display:inline-block; margin-left:10px;">
-            <strong> Selected seminar type: </strong>
-            <span class="slds-text-heading_small" style="color:#ff0000; font-weight:bold;">{currentSeminarType}</span>
-        </span>
-    </div>
-
-    <div class="slds-col slds-size_10-of-12">
-        <lightning-input
-            type="text"
-            name="seminarName"
-            label="Enter Seminar Name"
-            value={currentSeminarName}
-            onchange={handleSeminarName}>
-        </lightning-input>
-    </div>
-
-    <template if:true={checkedIn}>
-        <div class="slds-text-align_center slds-m-top_large">
-            <span class="slds-text-heading_large">Learning Academy Assistance Updated</span>
+    <div class="panel-shell">
+        <div class="panel-heading">
+            <div>
+                <div class="eyebrow">SEMINAR CHECK-IN</div>
+                <h2>Learning Academy</h2>
+            </div>
         </div>
-        <br><br><br>
-    </template>
+
+        <div class="form-card">
+            <lightning-combobox
+                name="seminarType"
+                label="Seminar Type"
+                value={currentSeminarType}
+                placeholder="Select seminar type"
+                options={seminarOptions}
+                onchange={handleSeminarChange}>
+            </lightning-combobox>
+
+            <lightning-input
+                type="text"
+                name="seminarName"
+                label="Seminar Name"
+                value={currentSeminarName}
+                onchange={handleSeminarName}>
+            </lightning-input>
+        </div>
+
+        <template if:true={checkedIn}>
+            <div class="success-banner">
+                <lightning-icon icon-name="utility:success" size="small" alternative-text="Updated"></lightning-icon>
+                <span>Learning Academy Assistance Updated</span>
+            </div>
+        </template>
+
+        <c-scanner-checkout-counters service-name="Learning Academy"></c-scanner-checkout-counters>
+    </div>
 </template>
